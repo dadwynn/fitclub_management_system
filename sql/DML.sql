@@ -1,9 +1,8 @@
-
 -- ---------- Member (7) ----------
 INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender) VALUES
 ('Olivia',  'Martin',   '1998-04-12', 'olivia.martin@gmail.com',  '613-555-0101', 'beginner',     'F'),
 ('Liam',    'Tremblay', '1992-09-30', 'liam.tremblay@hotmail.com',  '613-555-0102', 'intermediate', 'M'),
-('Emma',    'Roy',      '2001-01-22', 'emma.roy@gmail',       '613-555-0103', 'advanced',     'F'),
+('Emma',    'Roy',      '2001-01-22', 'emma.roy@gmail.com',       '613-555-0103', 'advanced',     'F'),
 ('Noah',    'Gagnon',   '1985-06-08', 'noah.gagnon@gmail.com',    '613-555-0104', 'beginner',     'M'),
 ('Ava',     'Bouchard', '1995-11-15', 'ava.bouchard@gmail.com',   '613-555-0105', 'beginner',  'NA'),
 ('Ethan',   'Cote',     '1979-03-03', 'ethan.cote@gmail.com',     '613-555-0106', 'intermediate', 'M'),
@@ -31,59 +30,65 @@ INSERT INTO adminStaff (fname, lname, email, phone, role) VALUES
 -- ---------- Room (6) ----------
 INSERT INTO Room (room_name) VALUES
 ('Strength Zone'),
-('Cardio Theather'),
+('Cardio Theatre'),
 ('Studio A'),
 ('Studio B'),
 ('Functional Training Area'),
 ('Stretch & Recovery Room');
 
 
+-- All dates below are relative to the day the script runs:
+--   CURRENT_DATE - 30            -> 30 days ago (a DATE)
+--   CURRENT_DATE - 30 + TIME ... -> 30 days ago at that time (a TIMESTAMP)
+-- so past records stay in the past and upcoming sessions stay upcoming.
+
 -- ---------- healthMetric (16, at least 1 per member) ----------
 INSERT INTO healthMetric (member_id, recorded_at, weight, height) VALUES
-(1, '2026-08-01 09:15', 142.0, 65),
-(1, '2026-09-01 09:10', 139.5, 65),
-(1, '2026-10-01 09:05', 137.2, 65),
-(2, '2026-08-15 18:30', 188.4, 71),
-(2, '2026-10-15 18:20', 184.0, 71),
-(3, '2026-09-05 07:45', 128.6, 63),
-(3, '2026-10-05 07:40', 129.8, 63),
-(4, '2026-07-20 12:00', 221.3, 70),
-(4, '2026-08-20 12:05', 215.7, 70),
-(4, '2026-09-20 12:10', 210.1, 70),
-(4, '2026-10-20 12:00', 206.4, 70),
-(5, '2026-10-10 16:00', 155.0, 66),
-(6, '2026-09-12 06:30', 176.9, 69),
-(6, '2026-10-12 06:35', 174.3, 69),
-(7, '2026-09-28 19:00', 119.4, 62),
-(7, '2026-10-26 19:05', 121.0, 62);
+(1, CURRENT_DATE - 98  + TIME '09:15', 142.0, 65),
+(1, CURRENT_DATE - 67  + TIME '09:10', 139.5, 65),
+(1, CURRENT_DATE - 37  + TIME '09:05', 137.2, 65),
+(2, CURRENT_DATE - 84  + TIME '18:30', 188.4, 71),
+(2, CURRENT_DATE - 23  + TIME '18:20', 184.0, 71),
+(3, CURRENT_DATE - 63  + TIME '07:45', 128.6, 63),
+(3, CURRENT_DATE - 33  + TIME '07:40', 129.8, 63),
+(4, CURRENT_DATE - 110 + TIME '12:00', 221.3, 70),
+(4, CURRENT_DATE - 79  + TIME '12:05', 215.7, 70),
+(4, CURRENT_DATE - 48  + TIME '12:10', 210.1, 70),
+(4, CURRENT_DATE - 18  + TIME '12:00', 206.4, 70),
+(5, CURRENT_DATE - 28  + TIME '16:00', 155.0, 66),
+(6, CURRENT_DATE - 56  + TIME '06:30', 176.9, 69),
+(6, CURRENT_DATE - 26  + TIME '06:35', 174.3, 69),
+(7, CURRENT_DATE - 40  + TIME '19:00', 119.4, 62),
+(7, CURRENT_DATE - 12  + TIME '19:05', 121.0, 62);
 
 
 -- ---------- fitnessGoal (10) ----------
 INSERT INTO fitnessGoal (member_id, start_date, target_date, status, description) VALUES
-(1, '2026-08-01', '2026-12-31', 'in progress', 'Reach 130 lbs'),
-(1, '2026-08-01', '2026-10-01', 'achieved',    'Run 5 km without stopping'),
-(2, '2026-08-15', '2027-02-15', 'in progress', 'Reach 175 lbs'),
-(3, '2026-09-05', '2027-01-31', 'in progress', 'Squat 1.5x body weight'),
-(4, '2026-07-20', '2027-03-01', 'in progress', 'Reach 190 lbs'),
-(4, '2026-07-20', '2026-09-30', 'abandoned',   'Do a muscle-up'),
-(5, '2026-11-15', '2027-02-28', 'upcoming',    'Complete a beginner strength program'),
-(6, '2026-09-12', '2026-12-15', 'in progress', 'Lower resting heart rate to 60 bpm'),
-(7, '2026-09-28', '2027-01-15', 'in progress', 'Gain 5 lbs of muscle'),
-(7, '2026-06-01', '2026-09-01', 'achieved',    'Deadlift 185 lbs');
+(1, CURRENT_DATE - 98,  CURRENT_DATE + 54,  'in progress', 'Reach 130 lbs'),
+(1, CURRENT_DATE - 98,  CURRENT_DATE - 37,  'achieved',    'Run 5 km without stopping'),
+(2, CURRENT_DATE - 84,  CURRENT_DATE + 100, 'in progress', 'Reach 175 lbs'),
+(3, CURRENT_DATE - 63,  CURRENT_DATE + 85,  'in progress', 'Squat 1.5x body weight'),
+(4, CURRENT_DATE - 110, CURRENT_DATE + 114, 'in progress', 'Reach 190 lbs'),
+(4, CURRENT_DATE - 110, CURRENT_DATE - 38,  'abandoned',   'Do a muscle-up'),
+(5, CURRENT_DATE + 8,   CURRENT_DATE + 113, 'upcoming',    'Complete a beginner strength program'),
+(6, CURRENT_DATE - 56,  CURRENT_DATE + 38,  'in progress', 'Lower resting heart rate to 60 bpm'),
+(7, CURRENT_DATE - 40,  CURRENT_DATE + 69,  'in progress', 'Gain 5 lbs of muscle'),
+(7, CURRENT_DATE - 159, CURRENT_DATE - 67,  'achieved',    'Deadlift 185 lbs');
 
 
 -- ---------- PTSession (10) ----------
+-- past sessions are completed or cancelled; scheduled sessions are 3-5 days ahead
 INSERT INTO PTSession (member_id, trainer_id, begin_at, end_at, description, status) VALUES
-(1, 2, '2026-10-05 07:00', '2026-10-05 07:45', 'Intro to free weights','completed'),
-(4, 3, '2026-10-12 10:00', '2026-10-12 11:00', 'Fat-loss circuit training','completed'),
-(2, 4, '2026-10-19 18:00', '2026-10-19 18:45', 'Upper body','completed'),
-(6, 1, '2026-10-21 11:00', '2026-10-21 11:30', 'Cardio conditioning','cancelled'),
-(3, 5, '2026-11-03 19:00', '2026-11-03 20:00', 'Squat technique and mobility','scheduled'),
-(7, 5, '2026-11-03 20:05', '2026-11-03 20:50', 'Deadlift progression','scheduled'),
-(1, 2, '2026-11-04 08:00', '2026-11-04 08:30', 'Progress check-in','scheduled'),
-(4, 3, '2026-11-04 10:00', '2026-11-04 11:00', 'Lower body strength','scheduled'),
-(5, 3, '2026-11-04 11:15', '2026-11-04 11:45', 'Beginner orientation','scheduled'),
-(6, 4, '2026-11-05 14:00', '2026-11-05 14:45', 'Heart-rate zone training','scheduled');
+(1, 2, CURRENT_DATE - 33 + TIME '07:00', CURRENT_DATE - 33 + TIME '07:45', 'Intro to free weights','completed'),
+(4, 3, CURRENT_DATE - 26 + TIME '10:00', CURRENT_DATE - 26 + TIME '11:00', 'Fat-loss circuit training','completed'),
+(2, 4, CURRENT_DATE - 19 + TIME '18:00', CURRENT_DATE - 19 + TIME '18:45', 'Upper body','completed'),
+(6, 1, CURRENT_DATE - 17 + TIME '11:00', CURRENT_DATE - 17 + TIME '11:30', 'Cardio conditioning','cancelled'),
+(3, 5, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique and mobility','scheduled'),
+(7, 5, CURRENT_DATE + 3  + TIME '20:05', CURRENT_DATE + 3  + TIME '20:50', 'Deadlift progression','scheduled'),
+(1, 2, CURRENT_DATE + 4  + TIME '08:00', CURRENT_DATE + 4  + TIME '08:30', 'Progress check-in','scheduled'),
+(4, 3, CURRENT_DATE + 4  + TIME '10:00', CURRENT_DATE + 4  + TIME '11:00', 'Lower body strength','scheduled'),
+(5, 3, CURRENT_DATE + 4  + TIME '11:15', CURRENT_DATE + 4  + TIME '11:45', 'Beginner orientation','scheduled'),
+(6, 4, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled');
 
 
 -- ---------- Equipment (30, every room has at least one) ----------
@@ -109,15 +114,13 @@ INSERT INTO Scheduled_in (session_id, room_id) VALUES
 (5, 1),   -- squat technique -> Strength Zone
 (6, 1),   -- deadlift -> Strength Zone
 (8, 1),   -- lower body strength -> Strength Zone
-(10, 2);  -- heart-rate training   -> Cardio Deck
+(10, 2);  -- heart-rate training   -> Cardio Theatre
 
 
 -- ---------- MaintenanceRequest (5) ----------
 INSERT INTO MaintenanceRequest (admin_id, equipment_id, issue, requested_at, resolved_at, repair_status) VALUES
-(2, 8,  'Treadmill belt slipping at high speed','2026-10-20 08:30', NULL,'open'),
-(3, 18, 'Reformer spring cracked','2026-10-22 14:10', NULL,'in progress'),
-(4, 15, 'Left speaker crackling','2026-10-01 10:00', '2026-10-03 15:30', 'resolved'),
-(3, 1,'Safety pin sticks when adjusting height','2026-10-15 09:45', '2026-10-16 11:00', 'resolved'),
-(4, 13, 'Resistance knob not engaging','2026-10-27 17:20', NULL, 'open');
-
-SELECT * FROM adminStaff
+(2, 8,  'Treadmill belt slipping at high speed', CURRENT_DATE - 18 + TIME '08:30', NULL, 'open'),
+(3, 18, 'Reformer spring cracked', CURRENT_DATE - 16 + TIME '14:10', NULL, 'in progress'),
+(4, 15, 'Left speaker crackling', CURRENT_DATE - 37 + TIME '10:00', CURRENT_DATE - 35 + TIME '15:30', 'resolved'),
+(3, 1,  'Safety pin sticks when adjusting height', CURRENT_DATE - 23 + TIME '09:45', CURRENT_DATE - 22 + TIME '11:00', 'resolved'),
+(4, 13, 'Resistance knob not engaging', CURRENT_DATE - 11 + TIME '17:20', NULL, 'open');

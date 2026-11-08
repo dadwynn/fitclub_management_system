@@ -195,7 +195,7 @@ begin
           AND p.begin_at < NEW.end_at + gap
           AND NEW.begin_at < p.end_at + gap
     ) THEN
-        RAISE EXCEPTION 'Member already has a session during this time';
+        RAISE EXCEPTION 'You already have a session during this time';
     END IF;
 
     -- ensuring room is free during this time (accounts for sessions that havent been assigned a room yet)
@@ -326,12 +326,6 @@ CREATE TRIGGER trig_equip_status
 CREATE INDEX memberIdx
 ON Member (LOWER(fname), LOWER(lname)); 
 
-CREATE INDEX goalIdx
-ON fitnessGoal (member_id); 
-
--- matches the "latest metric per member" lookup in the dashboard view
-CREATE INDEX metricIdx
-ON healthMetric (member_id, recorded_at DESC); 
 
 
 -- creating a view for user dashboard operation
@@ -400,7 +394,6 @@ ORDER BY
 
 
 
-/*
 SELECT * FROM fitnessGoal
 GROUP BY status, goal_id
 ORDER BY 
@@ -412,4 +405,15 @@ ORDER BY
 		ELSE 5
 	END ASC
 
-*/
+
+SELECT * FROM Member
+
+SELECT * FROM healthMetric
+
+SELECT * FROM member_dashboard
+
+SELECT * FROM PTSession
+
+SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
+FROM Trainer
+ORDER BY trainer_id

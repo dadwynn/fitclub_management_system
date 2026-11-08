@@ -13,8 +13,17 @@ html
         main.container
             h1 Hi #{personalInfo.fname}
 
+            if updateInfoError  
+                p.error #{updateInfoError}
+
+            if updateMetricError  
+                p.error #{updateMetricError}
+            
+            if updateGoalError  
+                p.error #{updateGoalError}
+
         section.columns
-            form#userForm.order-column
+            form#userForm.order-column(action=`/members/${personalInfo.member_id}`, method="post")
                 h2 Personal Info
 
                 .form-row
@@ -40,7 +49,6 @@ html
                 .form-row
                     label(for="member-exp") Lifting Experience:
                     select#member-exp(name="EXP" required)
-                        option(value="") -- How much experience do you have lifting? --
                         option(value="beginner" selected=personalInfo.lifting_experience === "beginner") Beginner
                         option(value="intermediate" selected=personalInfo.lifting_experience === "intermediate") Intermediate
                         option(value="advanced" selected=personalInfo.lifting_experience === "advanced") Advanced
@@ -52,10 +60,12 @@ html
                         option(value="M" selected=personalInfo.gender === "M") Male
                         option(value="F" selected=personalInfo.gender === "F") Female
                         option(value="NA" selected=personalInfo.gender === "NA") Prefer not to say
+
+                button(type="submit") Update Personal Info
             
+            form#userForm.order-column(action=`/members/${personalInfo.member_id}/metrics`, method="post")
                 h4 Health Metrics
                 h5 As of #{personalInfo.recorded_at}
-
                 .form-row
                     label(for="height") Height (in inches):
                     input#height(type="number", step = "any", min = "0" name="height", value=personalInfo.height, required)  
@@ -66,11 +76,10 @@ html
 
                 .form-row
                     label(for="bmi") BMI:
-                    input#bmi(type="text", value = personalInfo.bmi, readonly)  
+                    input#bmi(type="text", value = personalInfo.bmi, readonly)
+
+                button(type="submit") Update Health Metrics
                 
-
-                button(type="submit", id="saveUser") Save Changes
-
 
             div.movies-column
                 h3 Goal History:
@@ -85,25 +94,84 @@ html
                                     th Description
                                     th Status
                                     th Start Date
-                                    th Target Date
+                                    th(colspan = "2") Target Date
+
 
                             tbody
                                 each goal in goalHistory
                                     tr
-                                        td #{goal.description}
-                                        td #{goal.status}
-                                        td #{goal.start_date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}
-                                        td #{goal.target_date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}
+                                        form(action=`/members/${personalInfo.member_id}/goals/${goal.goal_id}`, method="post")
+                                            td 
+                                                input(type="text", name="description", value=goal.description, required)
+                                            td 
+                                                select(name = "status", required)
+                                                    option(value="upcoming" selected=goal.status === "upcoming") Upcoming
+                                                    option(value="in progress" selected=goal.status === "in progress") In Progress
+                                                    option(value="achieved" selected=goal.status === "achieved") Achieved
+                                                    option(value="abandoned" selected=goal.status === "abandoned") Abandoned
+                                            td 
+                                                // we turn date to iso string so javascript can interpret it
+                                                input(type="date", name="start_date", value = value=goal.start_date.toISOString().slice(0, 10), required) 
+                                            td 
+                                                input(type="date", name="target_date", value=goal.target_date.toISOString().slice(0, 10), required)
+                                            td
+                                                button(type="submit") Update Goal
                 
+                                    
+                                //only appears if u click the new goal button
+                                tr#newGoal.hidden
+                                    form(action=`/members/${personalInfo.member_id}/goals`, method="post")
+                                        td 
+                                            input(type="text", name="description", required)
+                                        td 
+                                            select(name = "status", readonly)
+                                                option(value="upcoming", selected) Upcoming
+                                                option(value="in progress") In Progress
 
+                                        td 
+                                            - const now = new Date().toLocaleDateString("en-CA")
+                                            input(type="date", name="start_date", value = now, min = now, required)
+                                        td 
+                                            input(type="date", name="target_date", required)
+                                        td
+                                            button(type="submit") Submit New Goal
 
-                
+                    button#addGoal Add Goal
+
                 else
                     p You currently have no goal set
+                    table#newGoal.hidden
+                        thead
+                            tr
+                                th Description
+                                th Status
+                                th Start Date
+                                th(colspan = "2") Target Date
+
+                            tr
+                                form(action=`/members/${personalInfo.member_id}/goals`, method="post")
+                                    td 
+                                        input(type="text", name="description", required)
+                                    td 
+                                        select(name = "status", readonly)
+                                            option(value="upcoming", selected) Upcoming
+                                            option(value="in progress") In Progress
+
+                                    td 
+                                        input(type="date", name="start_date")
+                                    td 
+                                        input(type="date", name="target_date", required)
+                                    td
+                                        button(type="submit") Submit New Goal
+
+
+                    button#addGoal Add Goal
+
+
 
                 h3 Class History:
-                h5 #{personalInfo.past_sessions} Upcoming classes
-                h5 #{personalInfo.upcoming_sessions} Classes completed
+                h5 #{personalInfo.upcoming_sessions} Upcoming classes
+                h5 #{personalInfo.past_sessions} Classes completed
 
                 if classHistory               
                     div#order
@@ -115,6 +183,7 @@ html
                                     th Status
                                     th Starts At
                                     th Ends At
+                                    th Room
 
                             tbody
                                 each c in classHistory  
@@ -124,8 +193,8 @@ html
                                         td #{c.status}
                                         td #{c.begin_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
                                         td #{c.end_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                        td #{c.room_name}
                 else
                     p You haven't registered in any classes yet
 
-                button(type="submit", id="saveUser") Manage Sessions
-                
+                button#manageSessions(type="button", onclick=`window.location.href='/PTSessions/members/${personalInfo.member_id}'`) Manage PT Sessions

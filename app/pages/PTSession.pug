@@ -1,0 +1,135 @@
+doctype html
+html
+    head
+        meta(charset="utf-8")
+        title FitClub - PTSessions
+        link(rel="stylesheet", href="/styles/styles.css")
+        link(rel="stylesheet", href="/styles/editStyles.css")
+        script(src="/scripts/sessions.js", defer)
+
+    body
+        include header.pug
+    
+        main.container
+            h1 Hi #{personalInfo.fname}
+
+            if error
+                p.error #{error}
+            
+
+
+        section
+                h3 Class History:
+                h5 #{personalInfo.upcoming_sessions} Upcoming classes
+                h5 #{personalInfo.past_sessions} Classes completed
+
+                if classHistory               
+                    div
+                        table
+                            thead
+                                tr
+                                    th Trainer
+                                    th Description
+                                    th Status
+                                    th Starts At
+                                    th Ends At
+                                    th(colspan = "2") Room
+
+                            tbody
+                                each c in classHistory  
+                                    tr
+                                        form(action=`/PTSessions/${c.session_id}`, method="post")
+                                            td 
+                                                input(type="text", name="trainer", value=c.trainer_name, readonly)
+                                            td 
+                                                input(type="text", name="description", value=c.description, readonly)
+
+                                            td
+                                                select(name = "status", required)
+                                                    option(value="scheduled", selected = c.status === "scheduled" ) Scheduled
+                                                    option(value="completed", selected = c.status === "completed" ) Completed
+                                                    option(value="cancelled", selected = c.status === "cancelled" ) Cancelled
+
+                                            td 
+                                                input(type="datetime-local", name="begin_at", value = c.begin_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), required) 
+                                            td
+                                                input(type="datetime-local", name="end_at", value = c.end_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), required)  
+
+                                            td
+                                                input(type="text", name="room", value=c.room_name, readonly)
+                                            td 
+                                                button(type="submit") Update Session
+
+                                //only appears if u click to Book a Session
+                                tr#newSession.hidden 
+                                    form(action=`/PTSessions/members/${personalInfo.member_id}`, method="post")
+                                        td 
+                                            select(name="trainer", required)
+                                                option(value="") -- Pick a Trainer --
+                                                each t in trainers
+                                                    option(value=t.trainer_id) #{t.trainer_name} (#{t.shift_start.slice(0, 5)} - #{t.shift_end.slice(0, 5)})
+                                        td 
+                                            input(type="text", name="description", placeholder = "What type of training do you desire?", required)
+
+                                        td
+                                            select(name = "status", readonly)
+                                                option(value="scheduled", selected) Scheduled
+
+                                        td 
+                                            - const now = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T") //computing datetime now in a format interpretable by js
+                                            input(type="datetime-local", name="begin_at", value=now, min=now, required)
+                                        td
+                                            input(type="datetime-local", name="end_at", required)  
+                                        
+                                        td 
+                                            input(type="text", name="room", value="TBD", readonly)
+                                        td 
+                                            button(type="submit") Book
+                    
+                    button#bookSession Book a Session
+                    button#manageSessions(type="button", onclick=`window.location.href='/members/${personalInfo.member_id}'`) View Personal Info
+
+                else
+                    p You haven't registered in any classes yet
+                    table#newSession.hidden
+                        thead
+                            tr
+                                th Trainer
+                                th Description
+                                th Status
+                                th Starts At
+                                th Ends At
+                                th(colspan = "2") Room
+
+                        tbody
+                            tr
+                                form(action=`/PTSessions/members/${personalInfo.member_id}`, method="post")
+                                    td 
+                                        select(name="trainer", required)
+                                            option(value="") -- Pick a Trainer --
+                                            each t in trainers
+                                                option(value=t.trainer_id) #{t.trainer_name} (#{t.shift_start.slice(0, 5)} - #{t.shift_end.slice(0, 5)})
+                                    td 
+                                        input(type="text", name="description", placeholder = "What type of training do you desire?", required)
+
+                                    td
+                                        select(name = "status", readonly)
+                                            option(value="scheduled", selected) Scheduled
+
+                                    td 
+                                        - const now = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T") //computing datetime now in a format interpretable by js
+                                        input(type="datetime-local", name="begin_at", value=now, min=now, required)
+                                    td
+                                        input(type="datetime-local", name="end_at", required)  
+
+                                    td 
+                                        input(type="text", name="room", value="TBD", readonly)
+                                    td 
+                                        button(type="submit") Book
+
+
+                    button#bookSession Book a Session
+                    button#manageSessions(type="button", onclick=`window.location.href='/members/${personalInfo.member_id}'`) View Personal Info
+
+                
+                

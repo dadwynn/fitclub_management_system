@@ -9,7 +9,7 @@ const PORT = 3000;
 
 // mapping roles to their table names, PK collumn and home page
 const ROLES = {
-    member:  { table: "Member",     pkCol: "member_id",  home: "/userDashboard/:uid" },
+    member:  { table: "Member",     pkCol: "member_id",  home: "/members/:mid" },
     trainer: { table: "Trainer",    pkCol: "trainer_id", home: "/TBD" },
     admin:   { table: "adminStaff", pkCol: "admin_id",   home: "/TBD" },
 };
@@ -38,7 +38,93 @@ app.use("/images", express.static(path.join(__dirname, "images")));
 
 
 
+async function getMemberInfo(req, res, client){
 
+        //get user personalInfo
+        const memberResult = await client.query(
+            `SELECT * FROM member_dashboard
+            WHERE member_id = $1`,
+            [req.session.userId]
+        );
+        const personalInfo = memberResult.rows[0];
+
+        if (!personalInfo) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        if(req.session.email!==personalInfo.email && (req.session.role!=='trainer')){
+            res.status(401).send("Unauthorized");
+            return;
+        }
+        
+        //get user goalHistory, ordered by status
+        const goalResult = await client.query(
+            `SELECT * FROM fitnessGoal
+            WHERE member_id = $1
+            ORDER BY 
+                CASE status
+                    WHEN 'in progress' THEN 1
+                    WHEN 'upcoming'  THEN 2
+                    WHEN 'achieved'  THEN 3
+                    WHEN 'abandoned' THEN 4
+                    ELSE 5
+                END ASC`, [req.session.userId]
+        );
+
+        const goalHistory = goalResult.rows.length === 0 ? null : goalResult.rows;
+
+
+        //get classHistory ordered by trainer, status, begin at
+        const classResult = await client.query(
+            `SELECT p.session_id,
+                p.begin_at,
+                p.end_at,
+                p.description,
+                p.status,
+                t.fname || ' ' || t.lname AS trainer_name,
+                room_name
+            FROM PTSession p
+            INNER JOIN Trainer t ON t.trainer_id = p.trainer_id
+            NATURAL INNER JOIN scheduled_in
+            NATURAL INNER JOIN Room
+            WHERE p.member_id = $1
+            ORDER BY
+                CASE p.status
+                    WHEN 'scheduled' THEN 1
+                    WHEN 'completed' THEN 2
+                    WHEN 'cancelled' THEN 3
+                END,
+                trainer_name, p.begin_at`, [req.session.userId]
+        );
+
+        const classHistory = classResult.rows.length === 0 ? null : classResult.rows;
+
+        return { personalInfo, goalHistory, classHistory }
+
+}
+
+// turns booking errors into human readable messages
+function sessionErrorMessage(err) {
+
+    //errors raised by the check_PTSession trigger
+    if (err.code === "P0001") {
+        return err.message; //these exceptions already return text
+    }
+
+    //CHECK constraints
+    if (err.code === "23514") {
+        if (err.constraint === "valid_session"){
+            return "The session must end after it starts";
+        }
+        if (err.constraint === "valid_session_length"){
+            return "Sessions must be 30, 45 or 60 minutes long";
+        }
+        return "Invalid session details";
+    }
+
+
+    return null;   // unexpected error
+}
 
 // //Authentification function checking if user is logged in
 // function userAuth(req,res,next){
@@ -122,7 +208,7 @@ app.post("/login", /*nonUserAuth,*/ async (req, res) => {
     req.session.role   = role;
     req.session.email   = email;
 
-    res.redirect(`/userDashboard/${req.session.userId}`);
+    res.redirect(`/members/${req.session.userId}`);
 
     } catch (err) {
         console.log(err)
@@ -157,7 +243,7 @@ app.post("/register", /*nonUserAuth,*/ async (req, res) => {
         const memberResult = await client.query(
             `INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender)
              VALUES ($1,$2, $3, LOWER($4), $5, $6,$7)
-             RETURNING member_id`,
+             RETURNING member_id`, // returns new users ID 
             [fname, lname, dob, email, phone, EXP, Gender]
         );
         const memberId = memberResult.rows[0].member_id;
@@ -176,7 +262,7 @@ app.post("/register", /*nonUserAuth,*/ async (req, res) => {
         req.session.role   = "member";
         req.session.email   = email;
 
-        res.redirect(`/userDashboard/${req.session.userId}`);
+        res.redirect(`/members/${req.session.userId}`);
 
     } catch (err) {
         await client.query("ROLLBACK");
@@ -194,77 +280,13 @@ app.post("/register", /*nonUserAuth,*/ async (req, res) => {
 // ----------------------------------
 // Handle requests for user profile
 // ----------------------------------
-app.get("/userDashboard/:uID", /*userAuth,*/ async(req, res) => {
-    console.log("Request for profile of user " + req.params.uID);
+app.get("/members/:mID", /*userAuth,*/ async(req, res) => {
+    console.log("Request for profile of user " + req.params.mID);
 
     const client = await pool.connect();   
 
     try {
-        //get user personalInfo
-        const memberResult = await client.query(
-            `SELECT * FROM member_dashboard
-            WHERE member_id = $1`,
-            [req.session.userId]
-        );
-        const personalInfo = memberResult.rows[0];
-
-        if (!personalInfo) {
-            return res.status(404).json({ error: "User not found" });
-        }
-
-        if(req.session.email!==personalInfo.email && (req.session.role!=='trainer')){
-            res.status(401).send("Unauthorized");
-            return;
-        }
-        
-        //get user goalHistory, ordered by status
-        const goalResult = await client.query(
-            `SELECT * FROM fitnessGoal
-            WHERE member_id = $1
-            ORDER BY 
-                CASE status
-                    WHEN 'in progress' THEN 1
-                    WHEN 'upcoming'  THEN 2
-                    WHEN 'achieved'  THEN 3
-                    WHEN 'abandoned' THEN 4
-                    ELSE 5
-                END ASC`, [req.session.userId]
-        );
-
-        if (goalResult.rows.length === 0){
-            goalHistory = null;
-        }else{
-            goalHistory = goalResult.rows;
-        }
-
-        //get classHistory ordered by trainer, status, begin at
-        const classResult = await client.query(
-            `SELECT p.session_id,
-                p.begin_at,
-                p.end_at,
-                p.description,
-                p.status,
-                t.fname || ' ' || t.lname AS trainer_name
-            FROM PTSession p
-            INNER JOIN Trainer t ON t.trainer_id = p.trainer_id
-            WHERE p.member_id = $1
-            ORDER BY
-                CASE p.status
-                    WHEN 'scheduled' THEN 1
-                    WHEN 'completed' THEN 2
-                    WHEN 'cancelled' THEN 3
-                END,
-                trainer_name, p.begin_at`, [req.session.userId]
-        );
-
-        if (classResult.rows.length === 0){
-            classHistory = null;
-        }else{
-            classHistory = classResult.rows;
-        }
-
-        console.log(classHistory);
-
+        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
 
         res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role});
 
@@ -274,364 +296,391 @@ app.get("/userDashboard/:uID", /*userAuth,*/ async(req, res) => {
     } finally {
         client.release();  //returning connection to pool
     }
-
-
-
-
-
-    //get user active goals, groupedBy status
-
-    //get classHistory grouped by status
-
     
 });
 
-// // ----------------------------------
-// // Handle requests to update user profile
-// // ----------------------------------
-// app.put("/users/:uID", userAuth, async(req, res) => {
-//     console.log("Request to update user" + req.params.uID);
-//     const uID = new ObjectId(req.params.uID); //_id isnt plain string in mongodb so we need to change it to right type
+// ----------------------------------
+// Handle requests to add user health metric
+// ----------------------------------
+app.post("/members/:mID/metrics", /*userAuth,*/ async(req, res) => {
+    console.log("Request to add new health metric for user" + req.params.mID)
+    const mID = req.session.userId;
+    const client = await pool.connect(); 
+    const {height, weight} = req.body;
 
-//     //get user
-//     const user = await db.collection("users").findOne({_id: uID})
-//     if (!user) 
-//         return res.status(404).json({ error: "User not found" });
+    try{
+        const result = await client.query(
+            `
+            INSERT into healthMetric(member_id, weight, height)
+            VALUES ($1, $3, $2)
+            RETURNING metric_id`, [mID, height, weight]
+        )
 
-
-//     let result = await db.collection("users").updateOne({_id: uID}, {$set: req.body});
-
-//     if(result.matchedCount === 0 || result.modifiedCount===0) return res.status(500).json({ error: "Error updating user info" });
-
-
-//     res.json({success: true})
-// });
-
-// // ----------------------------------
-// // Handle requests for the stats page
-// // ----------------------------------
-// app.get("/stats", userAuth, async (req, res) => {
-//     // Form a JSON object with this format
-//     // { service1Name: { name: ..., totalOrdered: ..., totalSales: ..., avgCost: ..., mostPopular: ... }, 
-//     //   service2Name: { name: ..., totalOrdered: ..., totalSales: ..., avgCost: ..., mostPopular: ... }, 
-//     //   service3Name: { name: ..., totalOrdered: ..., totalSales: ..., avgCost: ..., mostPopular: ... } }
-
-//     // Go through the orderHistory and calculate the required information
-//     const statsData = { };
-
-//     const streamingServices = await getServices();
-//     for (const service of streamingServices) {
-//         statsData[service.name] = {
-//             name: service.name,
-//             totalOrdered: await calcTotalMovies(service.name),
-//             totalSales: await calcTotalSales(service.name),
-//             avgCost: await calcAvgOrder(service.name),
-//             mostPopular: await findMostPopular(service.name)
-//         }    
-//     }
-//     res.render("stats", { statsData, admin: req.session.admin, profileId: req.session.userId });
-// });
-
-
-// // ----------------------------------------------------------
-// // Handle an API request for the streaming-services JSON data
-// // ----------------------------------------------------------
-// app.get("/services", userAuth, adminAuth, async (req, res) => {
-//     console.log("Request for services data");
-//     const streamingServices= await getServices();
-
-//     let basicServicesList = { "count": streamingServices.length, "services": [] };
-//     streamingServices.forEach(s => 
-//         basicServicesList.services.push({
-//             "id": s.id,
-//             "name": s.name
-//         })
-//     );
-//     // Examine the accept header
-//     const accept = req.headers.accept || "";
-
-//     // If the client wants JSON, send it. Otherwise render the services page
-//     if (accept.includes("application/json"))
-//         res.json(basicServicesList);
-//     else
-//         res.render("services", { services: basicServicesList.services, admin: req.session.admin, profileId: req.session.userId });
-// });
-
-
-// // ---------------------------------------------------------------------------------------------
-// // Handle an order submission. Store the order in the history
-// // ---------------------------------------------------------------------------------------------
-// app.post("/submit-order", userAuth, async(req, res) => {
-//     try {
-//         // Get the order and add it to the order history
-//         const order = req.body;
-//         order["user"]=req.session.userId;
-
-//         let result = await db.collection("orders").insertOne(order);
-       
-//         if(!(result.insertedId)) return res.status(500).json({ error: "Error submitting order" });
-
-//         res.send("Order received");
-//     } catch (err) {
-//         console.error(err);
-//         res.status(400).send("Invalid order data");
-//     }    
-// });
-
-
-// // ---------------------------------------------------------
-// // Handle an API request for a streaming-service's JSON data
-// // ---------------------------------------------------------
-// app.get("/services/:id", userAuth, async (req, res) => {
-//     console.log("Request for service " + req.params.id);
-//     const service = await getService(parseInt(req.params.id));
-//     if (!service) 
-//         return res.status(404).send("Service not found");
-
-//     // Examine the accept header
-//     const accept = req.headers.accept || "";
-
-//     // If the client wants JSON, send it. Otherwise render the serviceInfo page
-//     if (accept.includes("application/json")) 
-//         res.json(service);
-//     else 
-//         res.render("serviceInfo", { service, admin: req.session.admin, profileId: req.session.userId });
-// });
-
-
-
-
-
-// // ---------------------------------------------------------------------------------
-// // Handle the updating of a service's Name, Service Fee or Minimum Order information
-// // ---------------------------------------------------------------------------------
-// app.put("/services/:sID/info", userAuth, adminAuth, async (req, res) => {
-//     console.log("Request for service info for service " + req.params.sID);
-//     const sID = parseInt(req.params.sID);
-//     // const service = streamingServices.find(s => s.id === sID);
-
-//     // Remove blank fields
-//     for(const field in req.body){
-//         if(!(req.body[field])){
-//             delete req.body[field];
-//         }
-//     }
-
-//     const result = await updateService(sID, req.body);
-
-//     // If anything went wrong while updating service Info
-//     if (!result) 
-//         return res.status(404).json({ error: "Error updating service" });
-
-
-//     const service= await getService(sID);
-//     // Reply with the JSON response containing a success flag and the entire service data
-//     res.json({ success: true, service });
-// });
-
-
-// // ----------------------------------------------------------------
-// // Handle adding a movie to a service, which is passed in as a JSON 
-// //{ "genre": "Action", "movie": {
-// //        "title": "New Adventure",
-// //        "description": "Epic mission in outer space.",
-// //        "price": 5.99,
-// //        "year": 2025 }}
-// // ----------------------------------------------------------------
-// app.post("/services/:sID/movies", userAuth, adminAuth, async (req, res) => {
-//     console.log("Request for adding movie to " + req.params.sID);
-//     const sID = parseInt(req.params.sID);
-//     let service = await getService(sID);
-
-//     // Make sure the service ID is valid
-//     if (!service) 
-//         return res.status(404).json({ error: "Service not found" });
-
-//     // Get the genre and the movie from the body
-//     const { genre, movie } = req.body;
-
-//     // Handle the case where the genre or movie data is missing
-//     if (!genre || !movie) 
-//         return res.status(400).json({ error: "Genre and movie required" });
-
-//     // Handle the case where the genre is invalid
-//     if (!service.genres[genre]) 
-//         return res.status(400).json({ error: "Genre does not exist" });
-
-//     // Find a unique movie ID and set it for the movie object
-//     const allMovies = Object.values(service.genres).flat();
-//     const maxID = allMovies.reduce((max, m) => Math.max(max, m.id), 0);
-//     movie.id = maxID + 1;
-
-//     //adding new movie into list
-//     let movieList =  service.genres[genre] //movies in selected genre
-//     movieList.push(movie);
-    
-//     const toUpdate = {
-//         ["genres." + genre] : movieList
-//     }
+        if(result.rows[0].metric_id){ //if id is returned insert was sucessful
+            console.log("Health metrics updated successfully")
+            res.redirect(`/members/${req.session.userId}`);
+        }else{
+            throw new Error()
+        }
         
-//     const result = await updateService(sID, toUpdate);
+    }catch(err){
+        console.log(err);
 
-//     // If anything went wrong while updating service Info
-//     if (!result) 
-//         return res.status(404).json({ error: "Error updating service" });
+        //check constraint (if invalid metrics were entered)
+        let message = "";
+        if (err.code === "23514") {
 
-//     // Reply with the JSON response containing a success flag and the entire service data
-//     service = await getService(sID);
-//     res.json({ success: true, service });
-// });
+            if (err.constraint === "valid_metrics"){
+                message = "Invalid health metric"
+            }
 
-
-
-// // --------------------------------------------------------------------------------------
-// // Handle adding a genre to a service, which is passed in as a JSON { "genre": "Sci-Fi" }
-// // --------------------------------------------------------------------------------------
-// app.post("/services/:sID/genres", userAuth, adminAuth, async(req, res) => {
-//     console.log("Request for adding genre to " + req.params.sID);
-//     const sID = parseInt(req.params.sID);
-//     let service = await getService(sID);
-
-//     // Make sure the service ID is valid
-//     if (!service) 
-//         return res.status(404).json({ error: "Service not found" });
-
-//     // Make sure the name is not empty
-//     const genreName = req.body.genre?.trim();
-//     if (!genreName) 
-//         return res.status(400).json({ error: "Genre name required" });
-
-//     // Make sure thet genre is not already there
-//     if (service.genres[genreName]) 
-//         return res.status(400).json({ error: "Genre already exists" });
-
-//     // Add the genre with an empty array of movies
-//     const toUpdate = {
-//         ["genres." + genreName] : []
-//     }
-
-//     const result = await updateService(sID, toUpdate);
-
-//     // If anything went wrong while updating service Info
-//     if (!result) 
-//         return res.status(404).json({ error: "Error updating service" });
-
-//     // Reply with the JSON response containing a success flag and the entire service data
-//     service = await getService(sID);
-//     res.json({ success: true, service });
-// });
+            //refresh page with error message added
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateMetricError: message});
+        }
 
 
-// // -----------------------------------------------------
-// // Handle the deleting of a movie with the given movieID
-// // -----------------------------------------------------
-// app.delete("/services/:sID/movies/:movieID", userAuth, adminAuth, async(req, res) => {
-//     console.log("Request for deleting movie " + req.params.movieID + " from service" + req.params.sID);
-//     const sID = parseInt(req.params.sID);
-//     const movieID = parseInt(req.params.movieID);
+        //anything else is a real server error
+        res.status(500).send("Error updating health metrics");
 
-//     // Make sure the service ID is valid
-//     let service = await getService(sID);
-//     if (!service) 
-//         return res.status(404).json({ error: "Service not found" });
+    } finally {
+        client.release();
+    }
 
-//     let deleted = false;
-
-//     // Go through each genre to find the movie
-//     let movieList = service.genres; //every movie for service
-
-//     for (const genre in movieList) {
-//         // Go through the movies in the array for that genre and keep all that do not have this movie ID
-//         const originalLength = movieList[genre].length;
-//         movieList[genre] = movieList[genre].filter(m => m.id !== movieID);
-
-//         // If a movie was removed, it must have matched that ID, flag as having been deleted
-//         if (movieList[genre].length < originalLength) 
-//             deleted = true;
-//     }
-
-//     // If the movie ID was not found, return an error
-//     if (!deleted) 
-//         return res.status(404).json({ error: "Movie not found" });
+});
 
 
-    
-//     const toUpdate = {
-//         "genres" : movieList
-//     }
+// ----------------------------------
+// Handle requests to update user profile
+// ----------------------------------
+app.post("/members/:mID", /*userAuth,*/ async(req, res) => {
+    console.log("Request to update user" + req.params.mID);
+    const mID = req.params.mID;
+    const client = await pool.connect();   
+
+    const { fname, lname, email, phone, EXP, Gender} = req.body;
+
+    try{
+        const result = await client.query(
+            `
+            UPDATE Member
+            SET fname = $1,
+            lname = $2,
+            email = $3,
+            phone = $4,
+            lifting_experience = $5,
+            gender = $6
+            WHERE member_id = $7`, [fname, lname, email, phone, EXP, Gender, mID]
+        );
+
+        if(result.rowCount){ //checking if user was updated
+            console.log("User updated successfully")
+ 
+            //update session info
+            req.session.email   = email;
+            res.redirect(`/members/${req.session.userId}`);
+        }
         
-//     const result = await updateService(sID, toUpdate);
-
-//     // If anything went wrong while updating service Info
-//     if (!result) 
-//         return res.status(404).json({ error: "Error updating service" });
-
-//     // Reply with the JSON response containing a success flag and the entire service data
-//     service = await getService(sID);
-//     res.json({ success: true, service });
-
-// });
+    } catch (err) {
+        console.log(err, err.code);
 
 
-// // ---------------------------------------------------
-// // Handle the deleting of a service with the given sID
-// // ---------------------------------------------------
-// app.delete("/services/:sID", userAuth, adminAuth, async(req, res) => {
-//     console.log("Request for deleting service " + req.params.sID);
-//     const sID = parseInt(req.params.sID);
+        //unique violation (email or phone alr in use)
+        let message = "";
+        if (err.code === "23505") {
+            if (err.constraint === "member_email_key"){
+                message = "An account with this email already exists";
+            }
+            if (err.constraint === "member_phone_key"){
+                message = "An account with this phone number already exists"
+            }
 
-//     // Make sure the service ID is valid
-//     const service = getService(sID);
-//     if (!service) 
-//         return res.status(404).json({ error: "Service not found" });
+            //refresh page with error message added
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
 
-//     // Remove the service
-//     let result = await db.collection("services").deleteOne({id: sID});
-
-   
-//     if(result.deletedCount===0) return res.status(404).json({ error: "Error removing  service" });
-//     // Reply with the JSON response containing a success flag
-
-//     res.json({ success: true });
-// });
+            return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateInfoError: message});
+        }
 
 
-// // ----------------------------------
-// // Handle the adding of a new service
-// // ----------------------------------
-// app.post("/services", userAuth, adminAuth, async(req, res) => {
-//     console.log("Request adding a service " + req.body.name);
+        //anything else is a real server error
+        res.status(500).send("Error updating user info");
 
-//     // Make sure that a name was provided
-//     const { name } = req.body;
-//     if (!name) 
-//         return res.status(400).json({ error: "Service name required" });
-
-//     // Find the max existing ID
-//     const lastService = await db.collection("services").findOne({}, {sort: {id: -1}});
-
-//     //increment id
-//     const nextId = lastService ? lastService.id + 1: 1;
+    } finally {
+        client.release();
+    }   
+});
 
 
-//     // Create a new service object
-//     const newService = {
-//         id: nextId,
-//         name: name,
-//         minOrder: 0,
-//         serviceFee: 0,
-//         genres: {}
-//     };
+// ----------------------------------
+// Handle requests to update fitnessGoal
+// ----------------------------------
+app.post("/members/:mID/goals/:gID", /*userAuth,*/ async(req, res) => {
+    console.log(`Request to update fitness goal ${req.params.gID} for user ${req.params.mID}`)
 
-//     // Add the streaming service
-//     let result = await db.collection("services").insertOne(newService);
+    const gID = req.params.gID
+    const client = await pool.connect(); 
 
-   
-//     if(!(result.insertedId)) return res.status(500).json({ error: "Error adding service" });
+    const {description, status, start_date, target_date} = req.body;
 
-//     // Reply with the JSON response containing a success flag and the new service data
-//     res.json({ success: true, service: newService });
-// });
+    try{
+        const result = await client.query(
+            `
+            UPDATE fitnessGoal
+            SET description = $1,
+            status = $2,
+            start_date = $3,
+            target_date = $4
+            WHERE goal_id = $5`, [description, status, start_date, target_date, gID]
+        );
+
+        if(result.rowCount){ //checking if goal was updated
+            console.log("FitnesGoal updated successfully")
+            res.redirect(`/members/${req.session.userId}`); 
+        }else{
+            throw new Error()
+        }
+        
+    }catch(err){
+        console.log(err);
+
+        //check constraint (if invalid dates were entered)
+        let message = "";
+        if (err.code === "23514") {
+
+            if (err.constraint === "valid_goal"){
+                message = "Target Date is before Start Date"
+            }
+
+            //refresh page with error message added
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateGoalError: message});
+        }
+
+
+        //anything else is a real server error
+        res.status(500).send("Error updating user info");
+
+    } finally {
+        client.release();
+    }
+
+});
+
+// ----------------------------------
+// Handle requests to add new fitnessGoal
+// ----------------------------------
+app.post("/members/:mID/goals", /*userAuth,*/ async(req, res) => {
+    console.log(`Request to add new fitness goal for user ${req.params.mID}`)
+
+    const mID = req.params.mID
+    const client = await pool.connect(); 
+
+    const {description, status, start_date, target_date} = req.body;
+
+    try{
+        const result = await client.query(
+            `
+            INSERT into fitnessGoal(member_id, description, status, start_date, target_date)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING goal_id`, [mID, description, status, start_date, target_date]
+        )
+
+        if(result.rows[0].goal_id){ //if id is returned insert was sucessful
+            console.log("Goal successfully added")
+            res.redirect(`/members/${req.session.userId}`);
+        }else{
+            throw new Error()
+        }
+        
+    }catch(err){
+        console.log(err);
+
+        //check constraint (if invalid dates were entered)
+        let message = "";
+        if (err.code === "23514") {
+
+            if (err.constraint === "valid_goal"){
+                message = "Target Date is before Start Date"
+            }
+
+            //refresh page with error message added
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateGoalError: message});
+        }
+
+
+        //anything else is a real server error
+        res.status(500).send("Error adding goal info");
+
+    } finally {
+        client.release();
+    }
+
+});
+
+// ----------------------------------
+// Handle requests for member pt sessions
+// ----------------------------------
+app.get("/PTSessions/members/:mID", /*userAuth,*/ async(req,res) => {
+    console.log(`Request for user ${req.params.mID}'s PT Sessions `);
+
+    const client = await pool.connect();   
+
+    try {
+        //getting basic info
+        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+
+        //getting list of trainers
+        const result = await client.query(
+            `
+            SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
+            FROM Trainer
+            ORDER BY trainer_id
+            `
+        )
+
+        const trainers = result.rows.length === 0 ? null : result.rows;
+
+        if(!trainers){
+            throw new Error()
+        }
+
+        res.render("PTSession", {personalInfo, classHistory, trainers});
+
+    } catch (err) {
+        console.log(err)
+        res.status(500).send("Error accessing users sessions");
+    } finally {
+        client.release();  //returning connection to pool
+    }    
+
+});
+
+// ----------------------------------
+// Handle requests to book pt sessions
+// ----------------------------------
+app.post("/PTSessions/members/:mID", /*userAuth,*/ async(req,res) =>{
+    console.log("Booking PT Session for user " + req.params.mID)
+    const mID = req.params.mID;
+
+    const client = await pool.connect(); 
+    const {trainer, description, status, begin_at, end_at} = req.body;
+
+    console.log(trainer)
+
+    try{
+        const result = await client.query(
+            `
+            INSERT into PTSession(member_id, trainer_id, begin_at, end_at, description, status)
+            VALUES ($1, $2, $5, $6, $3, $4)
+            RETURNING session_id`, [mID, trainer, description, status, begin_at, end_at]
+        );
+
+        if(result.rows[0].session_id){ //if id is returned insert was sucessful
+            console.log("PT Session Booked successfully");
+            res.redirect(`/PTSessions/members/${req.session.userId}`);
+        }else{
+            throw new Error();
+        }
+        
+    }catch(err){
+        console.log(err);
+
+        const message = sessionErrorMessage(err); 
+
+        if(message){    
+            //refresh page with error message added
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client);
+
+            //getting list of trainers
+            const result = await client.query(
+                `
+                SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
+                FROM Trainer
+                ORDER BY trainer_id
+                `
+            );
+
+            const trainers = result.rows.length === 0 ? null : result.rows;
+
+            if(!trainers){
+                throw new Error()
+            }
+
+            return res.render("PTSession", {personalInfo, classHistory, trainers, error: message});
+        }
+            
+        //if message null, its a real server error
+        res.status(500).send("Error booking session");
+
+    } finally {
+        client.release();
+    }    
+});
+
+
+// ----------------------------------
+// Handle requests to reschedule pt sessions
+// ----------------------------------
+app.post("/PTSessions/:sID", /*userAuth,*/ async(req,res) =>{
+    console.log(`Request to rescedhule PT Session ${req.params.sID} for user ${req.session.userId}`);
+    const sID = req.params.sID
+    const client = await pool.connect(); 
+
+    const {status, begin_at, end_at} = req.body;
+
+    try{
+        const result = await client.query(
+            `
+            UPDATE PTSession
+            SET status = $1,
+            begin_at = $2,
+            end_at = $3
+            WHERE session_id = $4`, [status, begin_at, end_at, sID]
+        );
+
+        if(result.rowCount){ //checking if goal was updated
+            console.log("PTSession updated successfully")
+            res.redirect(`/PTSessions/members/${req.session.userId}`);
+        }else{
+            throw new Error()
+        }
+        
+    }catch(err){
+        console.log(err);
+
+        const message = sessionErrorMessage(err); 
+
+        if(message){    
+            //refresh page with error message added
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client);
+
+            //getting list of trainers
+            const result = await client.query(
+                `
+                SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
+                FROM Trainer
+                ORDER BY trainer_id
+                `
+            );
+
+            const trainers = result.rows.length === 0 ? null : result.rows;
+
+            if(!trainers){
+                throw new Error()
+            }
+
+            return res.render("PTSession", {personalInfo, classHistory, trainers, error: message});
+        }
+            
+        //if message null, its a real server error
+        res.status(500).send("Error booking session");
+
+    } finally {
+        client.release();
+    }
+
+});
 
 
 // --------------------------------
@@ -641,8 +690,8 @@ app.use((req, res) => {
     res.status(404).send("Not Found");
 });
 
-// Start server
 
+// Start server
 async function main(){
     app.listen(PORT);
     console.log(`Server running on http://localhost:${PORT}`);
