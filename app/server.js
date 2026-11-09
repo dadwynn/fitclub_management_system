@@ -9,8 +9,8 @@ const PORT = 3000;
 
 // mapping roles to their table names, PK collumn and home page
 const ROLES = {
-    member:  { table: "Member",     pkCol: "member_id",  home: "/members/:mid" },
-    trainer: { table: "Trainer",    pkCol: "trainer_id", home: "/TBD" },
+    member:  { table: "Member",     pkCol: "member_id",  home: "/members/" },
+    trainer: { table: "Trainer",    pkCol: "trainer_id", home: "/trainers/" },
     admin:   { table: "adminStaff", pkCol: "admin_id",   home: "/TBD" },
 };
 
@@ -85,8 +85,8 @@ async function getMemberInfo(req, res, client){
                 room_name
             FROM PTSession p
             INNER JOIN Trainer t ON t.trainer_id = p.trainer_id
-            NATURAL INNER JOIN scheduled_in
-            NATURAL INNER JOIN Room
+            LEFT JOIN  Scheduled_in s ON s.session_id = p.session_id
+            LEFT JOIN  Room r ON r.room_id = s.room_id
             WHERE p.member_id = $1
             ORDER BY
                 CASE p.status
@@ -192,23 +192,23 @@ app.post("/login", /*nonUserAuth,*/ async (req, res) => {
     
     try {
         // Check that account exits
-        const memberResult = await client.query(
-            `SELECT ${userMapping.pkCol} FROM ${userMapping.table}
+        const result = await client.query(
+            `SELECT ${userMapping.pkCol} AS id FROM ${userMapping.table}
             WHERE ${userMapping.pkCol} = $1 AND LOWER(email) = LOWER($2)`,
             [password, email]
         );
-        const memberId = memberResult.rows[0].member_id;
+        const entityId = result.rows[0].id;
 
-        if (!memberId) {
-            throw new Error("Member doesnt exist");
+        if (!entityId) {
+            throw new Error("Account doesnt exist");
         }
     
-    // log the new member in
-    req.session.userId = memberId;
-    req.session.role   = role;
-    req.session.email   = email;
+        // log the new member in
+        req.session.userId = entityId;
+        req.session.role   = role;
+        req.session.email   = email;
 
-    res.redirect(`/members/${req.session.userId}`);
+        res.redirect(userMapping.home + req.session.userId);
 
     } catch (err) {
         console.log(err)
@@ -299,6 +299,74 @@ app.get("/members/:mID", /*userAuth,*/ async(req, res) => {
     
 });
 
+// ----------------------------------
+// Handling member lookup
+// ----------------------------------
+app.get("/members", /*userAuth,*/ async(req, res) => {
+    const client = await pool.connect();   
+
+    try {
+        const fname = req.query.fname.trim();
+        const lname = req.query.lname?.trim() || null;
+
+        let userResult = undefined;
+        //searching for members
+        if(lname){
+            userResult = await client.query(
+                `
+                SELECT fname || ' ' || lname AS member_name, member_id 
+                FROM Member 
+                WHERE LOWER(fname) = LOWER ($1) AND LOWER(lname) = LOWER ($2)
+                `, [fname, lname]
+            );
+        }else{
+            userResult = await client.query(
+                `
+                SELECT fname || ' ' || lname AS member_name, member_id 
+                FROM Member 
+                WHERE LOWER(fname) = LOWER ($1)
+                `, [fname]
+            );
+
+        }
+
+        const users = userResult.rows.length === 0 ? null : userResult.rows;
+
+        //getting all scheduled sessions for trainer 
+        const result = await client.query(
+            `
+            SELECT p.begin_at,
+                p.end_at,
+                p.description,
+                p.status,
+                t.fname,
+                t.lname,
+                r.room_name,
+                m.fname || ' ' || m.lname AS member_name
+            FROM PTSession p
+            INNER JOIN Trainer t      ON t.trainer_id = p.trainer_id
+            INNER JOIN Member m       ON m.member_id  = p.member_id
+            LEFT JOIN  Scheduled_in s ON s.session_id = p.session_id
+            LEFT JOIN  Room r         ON r.room_id    = s.room_id
+            WHERE p.trainer_id = $1
+            AND p.status = 'scheduled'
+            ORDER BY p.begin_at`, [req.session.userId]
+        );
+
+        const schedule = result.rows;
+        
+        res.render("trainerDashboard", {schedule, users, searching: true})
+
+
+
+    } catch (err) {
+        console.log(err)
+        res.status(500).send("Error retrieving users");
+    } finally {
+        client.release();  //returning connection to pool
+    }    
+
+});
 // ----------------------------------
 // Handle requests to add user health metric
 // ----------------------------------
@@ -680,6 +748,56 @@ app.post("/PTSessions/:sID", /*userAuth,*/ async(req,res) =>{
         client.release();
     }
 
+});
+
+
+// ----------------------------------
+// Handle requests for a trainer profile
+// ----------------------------------
+app.get("/trainers/:tID", /*userAuth,*/ async(req, res) => {
+    console.log("Request for profile of trainer " + req.params.tID);
+    const tID = req.params.tID;
+
+    const client = await pool.connect();   
+
+    try {
+        //getting all scheduled sessions for trainer 
+        result = await client.query(
+            `
+            SELECT p.begin_at,
+                p.end_at,
+                p.description,
+                p.status,
+                t.fname,
+                t.lname,
+                r.room_name,
+                m.fname || ' ' || m.lname AS member_name
+            FROM PTSession p
+            INNER JOIN Trainer t      ON t.trainer_id = p.trainer_id
+            INNER JOIN Member m       ON m.member_id  = p.member_id
+            LEFT JOIN  Scheduled_in s ON s.session_id = p.session_id
+            LEFT JOIN  Room r         ON r.room_id    = s.room_id
+            WHERE p.trainer_id = $1
+            AND p.status = 'scheduled'
+            ORDER BY p.begin_at`, [tID]
+        );
+
+        const schedule = result.rows;
+
+        if (!schedule) {
+            return res.status(404).json({ error: "Trainer not found" });
+        }
+
+
+        res.render("trainerDashboard", {schedule, searching: false});
+
+    } catch (err) {
+        console.log(err)
+        res.status(500).send("Error accessing trainers account");
+    } finally {
+        client.release();  //returning connection to pool
+    }
+    
 });
 
 

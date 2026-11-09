@@ -17,7 +17,6 @@ html
                 p.error #{error}
             
 
-
         section
                 h3 Class History:
                 h5 #{personalInfo.upcoming_sessions} Upcoming classes
@@ -56,7 +55,7 @@ html
                                                 input(type="datetime-local", name="end_at", value = c.end_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), required)  
 
                                             td
-                                                input(type="text", name="room", value=c.room_name, readonly)
+                                                input(type="text", name="room", value=c.room_name || "TBD", readonly)
                                             td 
                                                 button(type="submit") Update Session
 
