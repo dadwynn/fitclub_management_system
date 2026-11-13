@@ -1,0 +1,88 @@
+doctype html
+html
+    head
+        meta(charset="utf-8")
+        title FitClub - Maintenance Requets
+        link(rel="stylesheet", href="/styles/styles.css")
+        link(rel="stylesheet", href="/styles/editStyles.css")
+        script(src="/scripts/maintenance.js", defer)
+
+    body
+        include header.pug
+    
+        main.container
+            h1 Hi #{personalInfo.fname}
+
+            if error
+                p.error #{error}
+            
+
+        section
+            h3 Maintenance Requests:
+   
+                div
+                    table
+                        thead
+                            tr
+                                th ID
+                                th Equipement
+                                th Issue
+                                th Opened by
+                                th Status
+                                th Requested At
+                                th Resolved At
+
+                        tbody
+                            each r in requests  
+                                tr
+                                    td 
+                                        input(type="text", name="ID", value=r.request_id, readonly)
+                                    td 
+                                        input(type="text", name="equipment", value=r.name, readonly)
+
+                                    td
+                                        input(type="text", name="issue", value=r.issue, readonly)
+
+                                    td
+                                        input(type="text", name="opened_by", value=r.req_by, readonly)
+
+                                    td
+                                        input(type="text", name="status", value=r.repair_status, readonly)
+
+                                    td 
+                                        input(type="datetime-local", name="opened_at", value = r.req_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), required) 
+                                    td
+                                        input(type="datetime-local", name="resolved_at", value = r.res_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T") || "", readonly)  
+
+
+
+        //only appears if u click to open a new request
+        section#newReq.hidden 
+            h3 New request
+            form(action=`/Maintenance/${personalInfo.admin_id}`, method="post")
+        
+                .form-row 
+                    label(for="equipment") First Name:
+                    select(name="equipment" required)
+                        option(value="") -- Select Equipment Having Issues --
+                        each e in equipment
+                            option(value=e.equipment_id) #{e.name}
+
+
+
+                .form-row
+                    label(for="issue") Issue:
+                    input#fname(type="text", name="issue", placeholder="Describe whats wrong with the equipment", required)  
+
+                .form-row.hidden
+                    input(type="number", name="req_by", value=personalInfo.admin_id, required)
+
+
+                button(type="submit") Save
+                        
+            button#newReqBtn Open a New Request
+            button.back(type="button", onclick=`window.location.href='/admin/${personalInfo.admin_id}'`) Back to dashboard
+
+
+                
+                
