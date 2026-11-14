@@ -38,13 +38,13 @@ app.use("/images", express.static(path.join(__dirname, "images")));
 
 
 
-async function getMemberInfo(req, res, client){
+async function getMemberInfo(req, res, client, mID){
 
         //get user personalInfo
         const memberResult = await client.query(
             `SELECT * FROM member_dashboard
             WHERE member_id = $1`,
-            [req.session.userId]
+            [mID]
         );
         const personalInfo = memberResult.rows[0];
 
@@ -378,12 +378,13 @@ app.post("/register", nonUserAuth, async (req, res) => {
 // ----------------------------------
 app.get("/members/:mID", userAuth, viewMemberInfo, async(req, res) => {
     console.log("Request for profile of user " + req.params.mID);
+    const mID = req.params.mID
 
 
     const client = await pool.connect();   
 
     try {
-        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
 
         res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role});
 
@@ -514,7 +515,7 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateMetricError: message});
         }
 
@@ -575,7 +576,7 @@ app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
 
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateInfoError: message});
         }
@@ -597,6 +598,7 @@ app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
     console.log(`Request to update fitness goal ${req.params.gID} for user ${req.params.mID}`)
 
     const gID = req.params.gID
+    const mID = req.params.mID
     const client = await pool.connect(); 
 
     const {description, status, start_date, target_date} = req.body;
@@ -631,7 +633,7 @@ app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateGoalError: message});
         }
 
@@ -683,7 +685,7 @@ app.post("/members/:mID/goals", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateGoalError: message});
         }
 
@@ -702,12 +704,13 @@ app.post("/members/:mID/goals", userAuth, memberAuth, async(req, res) => {
 // ----------------------------------
 app.get("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) => {
     console.log(`Request for user ${req.params.mID}'s PT Sessions `);
+    const mID = req.params.mID
 
     const client = await pool.connect();   
 
     try {
         //getting basic info
-        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client)
+        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
 
         //getting list of trainers
         const result = await client.query(
@@ -770,7 +773,7 @@ app.post("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) =>{
 
         if(message){    
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client);
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID);
 
             //getting list of trainers
             const result = await client.query(
@@ -852,7 +855,8 @@ app.post("/PTSessions/:sID/room", userAuth, adminAuth, async(req,res) =>{
 // ----------------------------------
 app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
     console.log(`Request to rescedhule PT Session ${req.params.sID} for user ${req.session.userId}`);
-    const sID = req.params.sID
+    const sID = req.params.sID;
+    const mID = req.session.userId;
     const client = await pool.connect(); 
 
     const {status, begin_at, end_at} = req.body;
@@ -881,7 +885,7 @@ app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
 
         if(message){    
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client);
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID);
 
             //getting list of trainers
             const result = await client.query(

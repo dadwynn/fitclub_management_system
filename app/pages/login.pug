@@ -4,15 +4,14 @@ html
         meta(charset="utf-8")
         title FitClub - Login
         link(rel="stylesheet", href="/styles/styles.css")
-        link(rel="stylesheet", href="/styles/editStyles.css")
 
 
     body
         include nonUserHeader.pug
 
         main.container
-            section#loginBox
-                h3 Login
+            section.formBox
+                h1 Login
                 
                 if error
                     p.error #{error}
@@ -20,13 +19,14 @@ html
                 form#login(action="/login", method="post")
                     .form-row
                         label(for="email") Email:
-                        input#email(type="email", name="email", placeholder="user@email.com", required)  
+                        input(type="email", name="email", placeholder="user@email.com", required)  
                     .form-row
                         label(for="password") Password:
-                        input#password(type="password", name="password", placeholder="Password", required)
+                        input(type="password", name="password", placeholder="Password", required)
                     
                     .form-row
-                        select#roleSelect(name="role" required)
+                        label(for="role") Role:
+                        select(name="role" required)
                             option(value="") -- what are you? --
                             option(value="member") Member
                             option(value="admin") Admin
@@ -34,4 +34,4 @@ html
 
                     .form-row
                         a(href="/register") No Account? Create One!
-                    button#SignIn(type="submit") Sign In
+                    button(type="submit") Sign In

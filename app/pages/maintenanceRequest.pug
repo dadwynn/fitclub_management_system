@@ -4,21 +4,20 @@ html
         meta(charset="utf-8")
         title FitClub - Maintenance Requets
         link(rel="stylesheet", href="/styles/styles.css")
-        link(rel="stylesheet", href="/styles/editStyles.css")
         script(src="/scripts/maintenance.js", defer)
 
     body
         include header.pug
     
-        main.container
-            h1 Hi #{personalInfo.fname}
+        main
+            h1.page-head Hi #{personalInfo.fname}
 
             if error
-                p.error #{error}
+                p.error.page-head #{error}
             
 
-        section
-            h3 Maintenance Requests:
+        section.card.requests
+            h2 Maintenance Requests:
    
                 div
                     table
@@ -55,14 +54,17 @@ html
                                         if r.res_at
                                             input(type="datetime-local", name="resolved_at", value = r.res_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly)  
                                         else
-                                            input(type="datetime-local", name="resolved_at", value ="", readonly)  
+                                            input(type="datetime-local", name="resolved_at", value ="", readonly)
+
+                button#newReqBtn Open a New Request
+                button.back(type="button", onclick=`window.location.href='/admin/${personalInfo.admin_id}'`) Back to dashboard  
 
 
 
 
         //only appears if u click to open a new request
-        section#newReq.hidden 
-            h3 New request
+        section#newReq.card.hidden 
+            h2 New request
             form(action=`/Maintenance/${personalInfo.admin_id}`, method="post")
         
                 .form-row 
@@ -76,13 +78,13 @@ html
 
                 .form-row
                     label(for="issue") Issue:
-                    input#fname(type="text", name="issue", placeholder="Describe whats wrong with the equipment", required)  
+                    input(type="text", name="issue", placeholder="Describe whats wrong with the equipment", required)  
 
 
                 button(type="submit") Save
+                button#cancel  Cancel
                         
-        button#newReqBtn Open a New Request
-        button.back(type="button", onclick=`window.location.href='/admin/${personalInfo.admin_id}'`) Back to dashboard
+            
 
 
                 

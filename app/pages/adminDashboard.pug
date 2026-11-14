@@ -4,80 +4,78 @@ html
         meta(charset="utf-8")
         title FitClub - Admin Dashboard
         link(rel="stylesheet", href="/styles/styles.css")
-        link(rel="stylesheet", href="/styles/editStyles.css")
 
     body
         include header.pug
     
-        main.container
-            h1 Hi #{personalInfo.fname}
+        main
+            h1.page-head Hi #{personalInfo.fname}
 
             if bookingError  
-                p.error #{bookingError}
+                p.error.page-head #{bookingError}
 
 
-            section
-                div
-                    h2 Room Booking
+            section.card.classes
+                h2 Room Booking
 
-                    table
-                        thead
+                table
+                    thead
+                        tr
+                            th Room
+                            th Trainer
+                            th Description
+                            th Status
+                            th Starts At
+                            th(colspan ="2") Ends At
+
+
+                    tbody
+                        each c in classes 
                             tr
-                                th Room
-                                th Trainer
-                                th Description
-                                th Status
-                                th Starts At
-                                th(colspan ="2") Ends At
+                                form(action=`/PTSessions/${c.session_id}/room`, method="post")
+
+                                    td
+                                        select(name="room", required)
+                                            option(value="") ----- Assign Room -----
+                                            each r in rooms
+                                                    option(value=r.room_id, selected = r.room_name === c.room_name) #{r.room_name}
+
+                                    td 
+                                        input(type="text", name="trainer", value=c.trainer_name, readonly)
+                                    td 
+                                        input(type="text", name="description", value=c.description, readonly)
+
+                                    td
+                                        input(type="text", name="status", value=c.status, readonly)
 
 
-                        tbody
-                            each c in classes 
-                                tr
-                                    form(action=`/PTSessions/${c.session_id}/room`, method="post")
+                                    td 
+                                        input(type="datetime-local", name="begin_at", value = c.begin_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly) 
+                                    td
+                                        input(type="datetime-local", name="end_at", value = c.end_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly)  
 
-                                        td
-                                            select(name="room", required)
-                                                option(value="") ----- Assign Room -----
-                                                each r in rooms
-                                                        option(value=r.room_id, selected = r.room_name === c.room_name) #{r.room_name}
-
-                                        td 
-                                            input(type="text", name="trainer", value=c.trainer_name, readonly)
-                                        td 
-                                            input(type="text", name="description", value=c.description, readonly)
-
-                                        td
-                                            input(type="text", name="status", value=c.status, readonly)
-
-
-                                        td 
-                                            input(type="datetime-local", name="begin_at", value = c.begin_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly) 
-                                        td
-                                            input(type="datetime-local", name="end_at", value = c.end_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly)  
-
-                                        td 
-                                            button(type="submit") Update Session
+                                    td 
+                                        button(type="submit") Update Session
                                 
 
-                div
-                    h2 Equipment
-                  
-                    div#order
-                        table
-                            thead
-                                tr
-                                    th Name
-                                    th Status
+            section.card
+                .equipment-summary
+                    | #{equipment.filter(e => e.status === "out of order").length} of #{equipment.length} machines out of order
 
-                            tbody
-                                each e in equipment  
-                                    tr
-                                        td #{e.name}
-                                        td #{e.status}
+                table.equipment-table
+                    thead
+                        tr
+                            th Equipment
+                            th Status
+                    tbody
+                        each e in equipment
+                            tr
+                                td #{e.name}
+                                td
+                                    span.badge(class=e.status === "out of order" ? "badge-bad" : "badge-good")= e.status
 
 
-                    button(type="button", onclick=`window.location.href='/Maintenance'`) View Maintenance Requests
+                button(type="button", onclick=`window.location.href='/Maintenance'`) View Maintenance Requests
 
 
                     

@@ -4,17 +4,16 @@ html
         meta(charset="utf-8")
         title FitClub - Trainer Dashboard
         link(rel="stylesheet", href="/styles/styles.css")
-        link(rel="stylesheet", href="/styles/editStyles.css")
         script(src="/scripts/trainer.js", defer)
 
     body
         include header.pug
     
 
-        h1 Hi #{name.fname}
+        h1.page-head Hi #{name.fname}
 
         main.columns
-            div.movies-column
+            div.column.classes
                 h2 Upcoming Sessions
                 if schedule
                     table
@@ -37,17 +36,17 @@ html
                     p You have no upcoming sessions
             
 
-            div.order-column
+            div.column
                 h2 Member Lookup
                 
-                form#findMember(action="/members", method="get")
+                form(action="/members", method="get")
                     .form-row
                         label(for="fname") First Name:
-                        input#fname(type="text", name="fname", placeholder="First Name", required)  
+                        input(type="text", name="fname", placeholder="First Name", required)  
 
                     .form-row
                         label(for="lname") Last Name:
-                        input#lname(type="text", name="lname", placeholder="Last Name")
+                        input(type="text", name="lname", placeholder="Last Name")
                     
                     button#searchBtn(type="submit") ⌕
 
@@ -55,15 +54,16 @@ html
                     table#resultBox
                         thead
                             tr
-                                th Results
+                                th Search Results
                         tbody#searchResults
                             if users
                                 each u in users
-                                    td
-                                        a(href=`/members/${u.member_id}`) #{u.member_name}
+                                    tr
+                                        td
+                                            a(href=`/members/${u.member_id}`) #{u.member_name}
 
                             else
-                                td No users match this criteria
+                                td.no-results No users match this criteria
 
 
                         

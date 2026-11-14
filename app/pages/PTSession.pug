@@ -2,28 +2,28 @@ doctype html
 html
     head
         meta(charset="utf-8")
-        title FitClub - PTSessions
+        title FitClub - Session Management
         link(rel="stylesheet", href="/styles/styles.css")
-        link(rel="stylesheet", href="/styles/editStyles.css")
         script(src="/scripts/sessions.js", defer)
 
     body
         include header.pug
     
-        main.container
-            h1 Hi #{personalInfo.fname}
-
-            if error
-                p.error #{error}
+        main
+            
             
 
-        section
-                h3 Class History:
-                h5 #{personalInfo.upcoming_sessions} Upcoming classes
-                h5 #{personalInfo.past_sessions} Classes completed
+        section.card
+                h1 Session Managment
+
+                if error
+                    p.error.page-head #{error}
+
+                h2 Class History:
+                h3 #{personalInfo.upcoming_sessions} Upcoming class(es), #{personalInfo.past_sessions} Class(es) completed
 
                 if classHistory               
-                    div
+                    div.classes
                         table
                             thead
                                 tr
@@ -86,6 +86,7 @@ html
                                             button(type="submit") Book
                     
                     button#bookSession Book a Session
+                    button#cancelAdd.hidden Cancel
                     button#manageSessions(type="button", onclick=`window.location.href='/members/${personalInfo.member_id}'`) View Personal Info
 
                 else
