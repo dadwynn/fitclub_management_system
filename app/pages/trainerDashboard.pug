@@ -11,28 +11,30 @@ html
         include header.pug
     
 
-        h1 Hi #{schedule[0].fname}
+        h1 Hi #{name.fname}
 
         main.columns
             div.movies-column
                 h2 Upcoming Sessions
+                if schedule
+                    table
+                        thead
+                            tr
+                                th Member
+                                th Starts At
+                                th Ends At 
+                                th Description
+                                th Room
 
-                table
-                    thead
-                        tr
-                            th Member
-                            th Starts At
-                            th Ends At 
-                            th Description
-                            th Room
-
-                    tbody
-                        each s in schedule
-                            td #{s.member_name}
-                            td #{s.begin_at}
-                            td #{s.end_at}
-                            td #{s.description}
-                            td #{s.room_name || "TBD"}
+                        tbody
+                            each s in schedule
+                                td #{s.member_name}
+                                td #{s.begin_at}
+                                td #{s.end_at}
+                                td #{s.description}
+                                td #{s.room_name || "TBD"}
+                else
+                    p You have no upcoming sessions
             
 
             div.order-column

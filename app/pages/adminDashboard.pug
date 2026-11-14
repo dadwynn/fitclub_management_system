@@ -2,7 +2,7 @@ doctype html
 html
     head
         meta(charset="utf-8")
-        title FitClub - User Dashboard
+        title FitClub - Admin Dashboard
         link(rel="stylesheet", href="/styles/styles.css")
         link(rel="stylesheet", href="/styles/editStyles.css")
 
@@ -16,9 +16,9 @@ html
                 p.error #{bookingError}
 
 
-            section.columns
-            	div#.order-column
-			        h2 Room Booking
+            section
+                div
+                    h2 Room Booking
 
                     table
                         thead
@@ -38,8 +38,9 @@ html
 
                                         td
                                             select(name="room", required)
+                                                option(value="") ----- Assign Room -----
                                                 each r in rooms
-                                                        option(value=r.room_id, selected=r.room_name === c.room_name) #{r.room_name || "TBD"}
+                                                        option(value=r.room_id, selected = r.room_name === c.room_name) #{r.room_name}
 
                                         td 
                                             input(type="text", name="trainer", value=c.trainer_name, readonly)
@@ -59,22 +60,20 @@ html
                                             button(type="submit") Update Session
                                 
 
-                div.movies-column
-                    h3 Equipment
+                div
+                    h2 Equipment
                   
                     div#order
                         table
                             thead
                                 tr
-                                    th Equipment
-                                    th Room
+                                    th Name
                                     th Status
 
                             tbody
                                 each e in equipment  
                                     tr
                                         td #{e.name}
-                                        td #{e.room_name}
                                         td #{e.status}
 
 

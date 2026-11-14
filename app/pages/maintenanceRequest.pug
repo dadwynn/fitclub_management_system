@@ -50,9 +50,13 @@ html
                                         input(type="text", name="status", value=r.repair_status, readonly)
 
                                     td 
-                                        input(type="datetime-local", name="opened_at", value = r.req_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), required) 
+                                        input(type="datetime-local", name="opened_at", value = r.req_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly) 
                                     td
-                                        input(type="datetime-local", name="resolved_at", value = r.res_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T") || "", readonly)  
+                                        if r.res_at
+                                            input(type="datetime-local", name="resolved_at", value = r.res_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly)  
+                                        else
+                                            input(type="datetime-local", name="resolved_at", value ="", readonly)  
+
 
 
 
@@ -62,7 +66,7 @@ html
             form(action=`/Maintenance/${personalInfo.admin_id}`, method="post")
         
                 .form-row 
-                    label(for="equipment") First Name:
+                    label(for="equipment") Equipement:
                     select(name="equipment" required)
                         option(value="") -- Select Equipment Having Issues --
                         each e in equipment
@@ -74,14 +78,11 @@ html
                     label(for="issue") Issue:
                     input#fname(type="text", name="issue", placeholder="Describe whats wrong with the equipment", required)  
 
-                .form-row.hidden
-                    input(type="number", name="req_by", value=personalInfo.admin_id, required)
-
 
                 button(type="submit") Save
                         
-            button#newReqBtn Open a New Request
-            button.back(type="button", onclick=`window.location.href='/admin/${personalInfo.admin_id}'`) Back to dashboard
+        button#newReqBtn Open a New Request
+        button.back(type="button", onclick=`window.location.href='/admin/${personalInfo.admin_id}'`) Back to dashboard
 
 
                 

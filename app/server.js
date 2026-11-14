@@ -7,11 +7,11 @@ const pool = require("./pgDB")
 const app = express();
 const PORT = 3000;
 
-// mapping roles to their table names, PK collumn and home page
+//mapping roles to their table names, PK collumn and home page
 const ROLES = {
     member:  { table: "Member",     pkCol: "member_id",  home: "/members/" },
     trainer: { table: "Trainer",    pkCol: "trainer_id", home: "/trainers/" },
-    admin:   { table: "adminStaff", pkCol: "admin_id",   home: "/TBD" },
+    admin:   { table: "adminStaff", pkCol: "admin_id",   home: "/admin/" },
 };
 
 // Configure Express to handle PUG and point it to the PUG pages
@@ -52,6 +52,7 @@ async function getMemberInfo(req, res, client){
             return res.status(404).json({ error: "User not found" });
         }
 
+        //if requesting for a profile that isnt yours and ur not a trainer
         if(req.session.email!==personalInfo.email && (req.session.role!=='trainer')){
             res.status(401).send("Unauthorized");
             return;
@@ -103,10 +104,69 @@ async function getMemberInfo(req, res, client){
 
 }
 
+async function getAdminInfo(req, res, client){
+
+        //get user personalInfo
+        const memberResult = await client.query(
+            `SELECT fname, admin_id 
+            FROM adminStaff
+            WHERE admin_id = $1`,
+            [req.session.userId]
+        );
+        const personalInfo = memberResult.rows[0];
+
+        if (!personalInfo) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+        
+        //get list of all equipment
+        const equipResult = await client.query(
+            `SELECT equipment_id,
+            equipment.name || ' (' || room_name || ')' AS name,
+            status
+            FROM Equipment NATURAL INNER JOIN Room
+            ORDER BY room_name`
+
+        );
+
+        const equipment = equipResult.rows.length === 0 ? null : equipResult.rows;
+
+
+        //get list of all upcoming classes
+        const classResult = await client.query(
+            `SELECT p.session_id,
+                    p.begin_at,
+                    p.end_at,
+                    p.description,
+                    p.status,
+                    t.fname || ' ' || t.lname AS trainer_name,
+                    room_name
+            FROM PTSession p
+            INNER JOIN Trainer t ON t.trainer_id = p.trainer_id
+            LEFT JOIN  Scheduled_in s ON s.session_id = p.session_id
+            LEFT JOIN  Room r ON r.room_id = s.room_id
+            WHERE p.status = 'scheduled'`
+        );
+
+
+        const classes = classResult.rows.length === 0 ? null : classResult.rows;
+
+        //get list of all rooms
+        const roomResult = await client.query(`SELECT * FROM Room` );
+
+
+        const rooms = roomResult.rows.length === 0 ? null : roomResult.rows;
+
+        //get list of all rooms
+
+        return { personalInfo, classes, equipment, rooms }
+
+}
+
 // turns booking errors into human readable messages
 function sessionErrorMessage(err) {
-
-    //errors raised by the check_PTSession trigger
+    // messages from either trigger (check_PTSession or check_booking)
     if (err.code === "P0001") {
         return err.message; //these exceptions already return text
     }
@@ -122,47 +182,83 @@ function sessionErrorMessage(err) {
         return "Invalid session details";
     }
 
+    //foreign keys:
+    if (err.code === "23503") {
+        if (err.constraint === "ptsession_trainer_id_fkey")    return "The selected trainer does not exist";
+        if (err.constraint === "scheduled_in_room_id_fkey")    return "The selected room does not exist";
+        if (err.constraint === "scheduled_in_session_id_fkey") return "The selected session does not exist";
+        return "Invalid reference";
+    }
 
     return null;   // unexpected error
 }
 
-// //Authentification function checking if user is logged in
-// function userAuth(req,res,next){
-//     if(!req.session.username){
-//         res.status(401).send("Unauthorized");
-//         return;
-//     }
+//Authentification function checking if user is logged in
+function userAuth(req,res,next){
+    if(!req.session.userId){
+        res.status(401).send("Unauthorized");
+        return;
+    }
 
-//     next();
-// }
+    next();
+}
 
-// //Authentification function checking if user isnt logged in
-// function nonUserAuth(req,res,next){
-//     if(req.session.username){
-//         res.status(401).send("Unauthorized");
-//         return;
-//     }
+//Authentification function checking if user isnt logged in
+function nonUserAuth(req,res,next){
+    if(req.session.userId){
+        res.status(401).send("Unauthorized");
+        return;
+    }
 
-//     next();
-// }
+    next();
+}
 
-// //Authentification function checking if user is an admin
-// function adminAuth(req,res,next){
-//     if(!req.session.admin){
-//         res.status(403).send("Forbidden");
-//         return;
-//     }
+//Authentification function checking if user is a member
+function memberAuth(req,res,next){
+    if(!(req.session.role === "member")){
+        res.status(403).send("Forbidden");
+        return;
+    }
 
-//     next();
-// }
+    next();
+}
 
+//Authentification function checking if user is a trainer
+function trainerAuth(req,res,next){
+    if(!(req.session.role === "trainer")){
+        res.status(403).send("Forbidden");
+        return;
+    }
+
+    next();
+}
+
+//Authentification function checking if user is an admin
+function adminAuth(req,res,next){
+    if(!(req.session.role === "admin")){
+        res.status(403).send("Forbidden");
+        return;
+    }
+
+    next();
+}
+
+//checking if user has permission to view member info (member or trainer)
+function viewMemberInfo(req,res,next){
+    if(!(req.session.role === "trainer"|| req.session.role === "member")){
+        res.status(403).send("Forbidden");
+        return;
+    }
+
+    next();
+}
 
 
 
 // ----------------------------------
 // Handle requests for to logout 
 // ----------------------------------
-app.get("/logout", /*userAuth,*/ (req, res) => {
+app.get("/logout", userAuth, (req, res) => {
     req.session.destroy(err => {
         res.redirect("/");
     });
@@ -171,7 +267,7 @@ app.get("/logout", /*userAuth,*/ (req, res) => {
 // ----------------------------------
 // Handle requests for the login page
 // ----------------------------------
-app.get("/", /*nonUserAuth,*/ async (req, res) => {
+app.get("/", async (req, res) => {
     res.render("login", {error: null});
 });
 
@@ -179,7 +275,7 @@ app.get("/", /*nonUserAuth,*/ async (req, res) => {
 // ----------------------------------
 // Handle requests to login
 // ----------------------------------
-app.post("/login", /*nonUserAuth,*/ async (req, res) => {
+app.post("/login", nonUserAuth, async (req, res) => {
     const { email, password, role } = req.body;
     const userMapping = ROLES[role];
 
@@ -223,7 +319,7 @@ app.post("/login", /*nonUserAuth,*/ async (req, res) => {
 // ----------------------------------
 // Handle requests for the registration page
 // ----------------------------------
-app.get("/register", /*nonUserAuth,*/ async (req, res) => {
+app.get("/register", nonUserAuth, async (req, res) => {
     res.render("register", {error: null});
 });
 
@@ -231,7 +327,7 @@ app.get("/register", /*nonUserAuth,*/ async (req, res) => {
 // ----------------------------------
 // Handle requests to register (new account)
 // ----------------------------------
-app.post("/register", /*nonUserAuth,*/ async (req, res) => {
+app.post("/register", nonUserAuth, async (req, res) => {
     const { fname, lname, dob, email, phone, EXP, Gender, height, weight } = req.body;
 
     const client = await pool.connect();   
@@ -280,8 +376,9 @@ app.post("/register", /*nonUserAuth,*/ async (req, res) => {
 // ----------------------------------
 // Handle requests for user profile
 // ----------------------------------
-app.get("/members/:mID", /*userAuth,*/ async(req, res) => {
+app.get("/members/:mID", userAuth, viewMemberInfo, async(req, res) => {
     console.log("Request for profile of user " + req.params.mID);
+
 
     const client = await pool.connect();   
 
@@ -302,8 +399,9 @@ app.get("/members/:mID", /*userAuth,*/ async(req, res) => {
 // ----------------------------------
 // Handling member lookup
 // ----------------------------------
-app.get("/members", /*userAuth,*/ async(req, res) => {
-    const client = await pool.connect();   
+app.get("/members", userAuth, trainerAuth, async(req, res) => {
+    const client = await pool.connect();  
+    const tID = req.session.userId; 
 
     try {
         const fname = req.query.fname.trim();
@@ -332,8 +430,21 @@ app.get("/members", /*userAuth,*/ async(req, res) => {
 
         const users = userResult.rows.length === 0 ? null : userResult.rows;
 
+        //getting all info  for trainer 
+        const nameResult = await client.query(
+            `SELECT fname, lname
+            FROM Trainer
+            WHERE trainer_id = $1`, [tID]
+        );
+
+        const name = nameResult.rows.length === 0 ? null : nameResult.rows[0];
+
+        if (!name) {
+            return res.status(404).json({ error: "Trainer not found" });
+        }
+
         //getting all scheduled sessions for trainer 
-        const result = await client.query(
+        result = await client.query(
             `
             SELECT p.begin_at,
                 p.end_at,
@@ -350,13 +461,13 @@ app.get("/members", /*userAuth,*/ async(req, res) => {
             LEFT JOIN  Room r         ON r.room_id    = s.room_id
             WHERE p.trainer_id = $1
             AND p.status = 'scheduled'
-            ORDER BY p.begin_at`, [req.session.userId]
+            ORDER BY p.begin_at`, [tID]
         );
 
-        const schedule = result.rows;
-        
-        res.render("trainerDashboard", {schedule, users, searching: true})
+        const schedule = result.rows.length === 0 ? null : result.rows;
 
+        
+        res.render("trainerDashboard", {schedule, users, name, searching: true})
 
 
     } catch (err) {
@@ -370,7 +481,7 @@ app.get("/members", /*userAuth,*/ async(req, res) => {
 // ----------------------------------
 // Handle requests to add user health metric
 // ----------------------------------
-app.post("/members/:mID/metrics", /*userAuth,*/ async(req, res) => {
+app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
     console.log("Request to add new health metric for user" + req.params.mID)
     const mID = req.session.userId;
     const client = await pool.connect(); 
@@ -421,7 +532,7 @@ app.post("/members/:mID/metrics", /*userAuth,*/ async(req, res) => {
 // ----------------------------------
 // Handle requests to update user profile
 // ----------------------------------
-app.post("/members/:mID", /*userAuth,*/ async(req, res) => {
+app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
     console.log("Request to update user" + req.params.mID);
     const mID = req.params.mID;
     const client = await pool.connect();   
@@ -482,7 +593,7 @@ app.post("/members/:mID", /*userAuth,*/ async(req, res) => {
 // ----------------------------------
 // Handle requests to update fitnessGoal
 // ----------------------------------
-app.post("/members/:mID/goals/:gID", /*userAuth,*/ async(req, res) => {
+app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
     console.log(`Request to update fitness goal ${req.params.gID} for user ${req.params.mID}`)
 
     const gID = req.params.gID
@@ -537,7 +648,7 @@ app.post("/members/:mID/goals/:gID", /*userAuth,*/ async(req, res) => {
 // ----------------------------------
 // Handle requests to add new fitnessGoal
 // ----------------------------------
-app.post("/members/:mID/goals", /*userAuth,*/ async(req, res) => {
+app.post("/members/:mID/goals", userAuth, memberAuth, async(req, res) => {
     console.log(`Request to add new fitness goal for user ${req.params.mID}`)
 
     const mID = req.params.mID
@@ -589,7 +700,7 @@ app.post("/members/:mID/goals", /*userAuth,*/ async(req, res) => {
 // ----------------------------------
 // Handle requests for member pt sessions
 // ----------------------------------
-app.get("/PTSessions/members/:mID", /*userAuth,*/ async(req,res) => {
+app.get("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) => {
     console.log(`Request for user ${req.params.mID}'s PT Sessions `);
 
     const client = await pool.connect();   
@@ -624,10 +735,11 @@ app.get("/PTSessions/members/:mID", /*userAuth,*/ async(req,res) => {
 
 });
 
+
 // ----------------------------------
 // Handle requests to book pt sessions
 // ----------------------------------
-app.post("/PTSessions/members/:mID", /*userAuth,*/ async(req,res) =>{
+app.post("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) =>{
     console.log("Booking PT Session for user " + req.params.mID)
     const mID = req.params.mID;
 
@@ -688,9 +800,57 @@ app.post("/PTSessions/members/:mID", /*userAuth,*/ async(req,res) =>{
 
 
 // ----------------------------------
+// Handle requests to update room booking 
+// ----------------------------------
+app.post("/PTSessions/:sID/room", userAuth, adminAuth, async(req,res) =>{
+    console.log(`Request to rescedhule PT Session ${req.params.sID} to room ${req.body.room}`);
+    const sID = req.params.sID
+    const room = req.body.room;
+
+    const client = await pool.connect(); 
+
+
+    try{
+        const result = await client.query(
+            //inserts if theres no row, update if it exists 
+            `INSERT INTO scheduled_in (session_id, room_id)
+            VALUES ($2, $1)
+            ON CONFLICT (session_id) DO UPDATE SET room_id = EXCLUDED.room_id`, [room, sID]
+        );
+
+        if(result.rowCount){ //checking if goal was updated
+            console.log("Room booking updated successfully")
+            return res.redirect(`/admin/${req.session.userId}`);
+        }else{
+            throw new Error()
+        }
+        
+    }catch(err){
+        console.log(err);
+
+        const message = sessionErrorMessage(err); 
+        console.log(message);
+
+        if(message){    
+            //refresh page with error message added
+            const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client);
+
+            return res.render("adminDashboard", {personalInfo, equipment, classes, rooms, bookingError: message});
+        }
+            
+        //if message null, its a real server error
+        res.status(500).send("Error updating room booking session");
+
+    } finally {
+        client.release();
+    }
+
+});
+
+// ----------------------------------
 // Handle requests to reschedule pt sessions
 // ----------------------------------
-app.post("/PTSessions/:sID", /*userAuth,*/ async(req,res) =>{
+app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
     console.log(`Request to rescedhule PT Session ${req.params.sID} for user ${req.session.userId}`);
     const sID = req.params.sID
     const client = await pool.connect(); 
@@ -754,13 +914,25 @@ app.post("/PTSessions/:sID", /*userAuth,*/ async(req,res) =>{
 // ----------------------------------
 // Handle requests for a trainer profile
 // ----------------------------------
-app.get("/trainers/:tID", /*userAuth,*/ async(req, res) => {
+app.get("/trainers/:tID", userAuth, trainerAuth, async(req, res) => {
     console.log("Request for profile of trainer " + req.params.tID);
     const tID = req.params.tID;
 
     const client = await pool.connect();   
 
     try {
+        const nameResult = await client.query(
+            `SELECT fname, lname
+            FROM Trainer
+            WHERE trainer_id = $1`, [tID]
+        );
+
+        const name = nameResult.rows.length === 0 ? null : nameResult.rows[0];
+
+        if (!name) {
+            return res.status(404).json({ error: "Trainer not found" });
+        }
+
         //getting all scheduled sessions for trainer 
         result = await client.query(
             `
@@ -782,14 +954,10 @@ app.get("/trainers/:tID", /*userAuth,*/ async(req, res) => {
             ORDER BY p.begin_at`, [tID]
         );
 
-        const schedule = result.rows;
-
-        if (!schedule) {
-            return res.status(404).json({ error: "Trainer not found" });
-        }
+        const schedule = result.rows.length === 0 ? null : result.rows;
 
 
-        res.render("trainerDashboard", {schedule, searching: false});
+        res.render("trainerDashboard", {schedule, name, searching: false});
 
     } catch (err) {
         console.log(err)
@@ -800,6 +968,142 @@ app.get("/trainers/:tID", /*userAuth,*/ async(req, res) => {
     
 });
 
+
+// ----------------------------------
+// Handle requests for admin profile
+// ----------------------------------
+app.get("/admin/:aID", userAuth, adminAuth, async(req, res) => {
+    console.log("Request for profile of admin " + req.params.aID);
+
+    const client = await pool.connect();   
+
+    try {
+        const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client)
+
+        res.render("adminDashboard", {personalInfo, equipment, classes, rooms});
+
+    } catch (err) {
+        console.log(err)
+        res.status(500).send("Error accessing users account");
+    } finally {
+        client.release();  //returning connection to pool
+    }
+    
+});
+
+
+// ----------------------------------
+// Handle requests for maintenance page
+// ----------------------------------
+app.get("/maintenance", userAuth, adminAuth, async(req, res) => {
+    console.log("Request for maintenance request page");
+
+    const client = await pool.connect();   
+
+    try {
+        const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client)
+
+        //get list of all requests
+        const reqResult = await client.query(
+            `SELECT request_id,
+                    Equipment.name || ' (' || room_name || ')' AS name,
+                    issue,
+                    adminStaff.fname || ' ' || adminStaff.lname AS req_by,
+                    repair_status,
+                    requested_at AS req_at,
+                    resolved_at AS res_at
+            FROM maintenanceRequest NATURAL INNER JOIN Equipment
+            NATURAL INNER JOIN adminStaff
+            NATURAL INNER JOIN Room`
+        );
+
+
+        const requests = reqResult.rows.length === 0 ? null : reqResult.rows;
+
+        res.render("maintenanceRequest", {personalInfo, equipment, requests});
+
+    } catch (err) {
+        console.log(err)
+        res.status(500).send("Error accessing maintenance reqs");
+    } finally {
+        client.release();  //returning connection to pool
+    }
+    
+});
+
+// ----------------------------------
+// Handle to open maintenance request
+// ----------------------------------
+app.post("/maintenance/:aID", userAuth, adminAuth, async(req, res) => {
+    console.log("Opening new maintenance request");
+
+    const client = await pool.connect(); 
+    const aID = req.params.aID;
+    const {equipment, issue} = req.body  
+
+    try {
+        const result = await client.query(
+            `
+            INSERT into maintenanceRequest(admin_id, equipment_id, issue)
+            VALUES ($1, $2, $3)
+            RETURNING request_id`, [aID, equipment, issue]
+        );
+
+        if(result.rows[0].request_id){ //if id is returned insert was sucessful
+            console.log("Request Opened successfully");
+            res.redirect(`/Maintenance`);
+        }else{
+            throw new Error();
+        }
+
+
+
+    } catch (err) {
+        console.log(err);
+
+        let message = null;
+
+        //foreign keys
+        if (err.code === "23503") {
+            if (err.constraint === "maintenancerequest_admin_id_fkey") {
+                message = "The admin logging this request does not exist";
+            }
+            if (err.constraint === "maintenancerequest_equipment_id_fkey") {
+                message = "The selected equipment does not exist";
+            }
+        }
+
+        if(message){    
+            //refresh page with error message added
+            const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client)
+
+            //get list of all requests
+            const reqResult = await client.query(
+                `SELECT request_id,
+                        Equipment.name || ' (' || room_name || ')' AS name,
+                        issue,
+                        adminStaff.fname || ' ' || adminStaff.lname AS req_by,
+                        repair_status,
+                        requested_at AS req_at,
+                        resolved_at AS res_at
+                FROM maintenanceRequest NATURAL INNER JOIN Equipment
+                NATURAL INNER JOIN adminStaff
+                NATURAL INNER JOIN Room`
+            );
+
+            const requests = reqResult.rows.length === 0 ? null : reqResult.rows;
+
+            return res.render("maintenanceRequest", {personalInfo, equipment, requests, error: message});
+        }
+            
+        //if message null, its a real server error
+        res.status(500).send("Error opening request");
+
+    } finally {
+        client.release();  //returning connection to pool
+    }
+    
+});
 
 // --------------------------------
 // Handle anything else as an error
