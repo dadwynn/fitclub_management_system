@@ -9,87 +9,139 @@ html
     body
         include header.pug
     
-        main
-            h1.page-head Hi #{personalInfo.fname}
-
-            if updateInfoError  
-                p.error.page-head #{updateInfoError}
-
-            if updateMetricError  
-                p.error.page-head #{updateMetricError}
-            
-            if updateGoalError  
-                p.error.page-head #{updateGoalError}
-
         if role === "member"
-            section.columns
-                form.column(action=`/members/${personalInfo.member_id}`, method="post")
-                    h2 Personal Info
+            main
+                h1.page-head Hi #{personalInfo.fname}
 
-                    .form-row
-                        label(for="fname") First Name:
-                        input(type="text", name="fname", placeholder="First Name", value = personalInfo.fname, required)  
+                if updateInfoError  
+                    p.error.page-head #{updateInfoError}
 
-                    .form-row
-                        label(for="lname") Last Name:
-                        input(type="text", name="lname", placeholder="Last Name",value = personalInfo.lname, required)  
-
-                    .form-row
-                        label(for="age") Age:
-                        input(type="text", value = personalInfo.age, readonly)  
-                        
-                    .form-row
-                        label(for="email") Email:
-                        input(type="email", name="email", placeholder="user@email.com", value = personalInfo.email, required)  
-
-                    .form-row
-                        label(for="phone") Phone number:
-                        input(type="tel", name="phone", placeholder="123-456-7890", pattern="[0-9]{3}-[0-9]{3}-[0-9]{4}", maxlength="12", value=personalInfo.phone, required)        
-
-                    .form-row
-                        label(for="EXP") Lifting Experience:
-                        select(name="EXP" required)
-                            option(value="beginner" selected=personalInfo.lifting_experience === "beginner") Beginner
-                            option(value="intermediate" selected=personalInfo.lifting_experience === "intermediate") Intermediate
-                            option(value="advanced" selected=personalInfo.lifting_experience === "advanced") Advanced
-
-                    .form-row
-                        label(for="Gender") Gender:
-                        select(name="Gender" required)
-                            option(value="") -- Gender --
-                            option(value="M" selected=personalInfo.gender === "M") Male
-                            option(value="F" selected=personalInfo.gender === "F") Female
-                            option(value="NA" selected=personalInfo.gender === "NA") Prefer not to say
-
-                    button(type="submit") Update Personal Info
+                if updateMetricError  
+                    p.error.page-head #{updateMetricError}
                 
-                form.column(action=`/members/${personalInfo.member_id}/metrics`, method="post")
-                    h2 Health Metrics
-                    h3 As of #{personalInfo.recorded_at}
-                    .form-row
-                        label(for="height") Height (in inches):
-                        input(type="number", step = "any", min = "0" name="height", value=personalInfo.height, required)  
+                if updateGoalError  
+                    p.error.page-head #{updateGoalError}
+
+                section.columns
+                    form.column(action=`/members/${personalInfo.member_id}`, method="post")
+                        h2 Personal Info
+
+                        .form-row
+                            label(for="fname") First Name:
+                            input(type="text", name="fname", placeholder="First Name", value = personalInfo.fname, required)  
+
+                        .form-row
+                            label(for="lname") Last Name:
+                            input(type="text", name="lname", placeholder="Last Name",value = personalInfo.lname, required)  
+
+                        .form-row
+                            label(for="age") Age:
+                            input(type="text", value = personalInfo.age, readonly)  
+                            
+                        .form-row
+                            label(for="email") Email:
+                            input(type="email", name="email", placeholder="user@email.com", value = personalInfo.email, required)  
+
+                        .form-row
+                            label(for="phone") Phone number:
+                            input(type="tel", name="phone", placeholder="123-456-7890", pattern="[0-9]{3}-[0-9]{3}-[0-9]{4}", maxlength="12", value=personalInfo.phone, required)        
+
+                        .form-row
+                            label(for="EXP") Lifting Experience:
+                            select(name="EXP" required)
+                                option(value="beginner" selected=personalInfo.lifting_experience === "beginner") Beginner
+                                option(value="intermediate" selected=personalInfo.lifting_experience === "intermediate") Intermediate
+                                option(value="advanced" selected=personalInfo.lifting_experience === "advanced") Advanced
+
+                        .form-row
+                            label(for="Gender") Gender:
+                            select(name="Gender" required)
+                                option(value="") -- Gender --
+                                option(value="M" selected=personalInfo.gender === "M") Male
+                                option(value="F" selected=personalInfo.gender === "F") Female
+                                option(value="NA" selected=personalInfo.gender === "NA") Prefer not to say
+
+                        button(type="submit") Update Personal Info
                     
-                    .form-row
-                        label(for="weight") Weight (in lbs):
-                        input(type="number", step = "any", min = "0", name="weight", value = personalInfo.weight, required)   
+                    form.column(action=`/members/${personalInfo.member_id}/metrics`, method="post")
+                        h2 Health Metrics
+                        h3 As of #{personalInfo.recorded_at}
+                        .form-row
+                            label(for="height") Height (in inches):
+                            input(type="number", step = "any", min = "0" name="height", value=personalInfo.height, required)  
+                        
+                        .form-row
+                            label(for="weight") Weight (in lbs):
+                            input(type="number", step = "any", min = "0", name="weight", value = personalInfo.weight, required)   
 
-                    .form-row
-                        label(for="bmi") BMI:
-                        input(type="text", value = personalInfo.bmi, readonly)
+                        .form-row
+                            label(for="bmi") BMI:
+                            input(type="text", value = personalInfo.bmi, readonly)
 
-                    button(type="submit") Update Health Metrics
-                    
+                        button(type="submit") Update Health Metrics
+                        
 
-            section.columns
-                div.column
-                    h2 Goal History:
-                    h3 #{personalInfo.active_goals} Active Goal(s)
+                section.columns
+                    div.column
+                        h2 Goal History:
+                        h3 #{personalInfo.active_goals} Active Goal(s)
 
-                    
-                    if goalHistory
-                        div.goals
-                            table
+                        
+                        if goalHistory
+                            div.goals
+                                table
+                                    thead
+                                        tr
+                                            th Description
+                                            th Status
+                                            th Start Date
+                                            th(colspan = "2") Target Date
+
+
+                                    tbody
+                                        each goal in goalHistory
+                                            tr
+                                                form(action=`/members/${personalInfo.member_id}/goals/${goal.goal_id}`, method="post")
+                                                    td 
+                                                        input(type="text", name="description", value=goal.description, required)
+                                                    td 
+                                                        select(name = "status", required)
+                                                            option(value="upcoming" selected=goal.status === "upcoming") Upcoming
+                                                            option(value="in progress" selected=goal.status === "in progress") In Progress
+                                                            option(value="achieved" selected=goal.status === "achieved") Achieved
+                                                            option(value="abandoned" selected=goal.status === "abandoned") Abandoned
+                                                    td 
+                                                        // we turn date to iso string so javascript can interpret it
+                                                        input(type="date", name="start_date", value = value=goal.start_date.toISOString().slice(0, 10), required) 
+                                                    td 
+                                                        input(type="date", name="target_date", value=goal.target_date.toISOString().slice(0, 10), required)
+                                                    td
+                                                        button(type="submit") Update Goal
+                        
+                                            
+                                        //only appears if u click the new goal button
+                                        tr#newGoal.hidden
+                                            form(action=`/members/${personalInfo.member_id}/goals`, method="post")
+                                                td 
+                                                    input(type="text", name="description", required)
+                                                td 
+                                                    select(name = "status", readonly)
+                                                        option(value="upcoming", selected) Upcoming
+                                                        option(value="in progress") In Progress
+
+                                                td 
+                                                    - const now = new Date().toLocaleDateString("en-CA")
+                                                    input(type="date", name="start_date", value = now, min = now, required)
+                                                td 
+                                                    input(type="date", name="target_date", required)
+                                                td
+                                                    button(type="submit") Submit 
+
+                            button#addGoal Add Goal
+
+                        else
+                            p You currently have no goal set
+                            table#newGoal.hidden
                                 thead
                                     tr
                                         th Description
@@ -97,30 +149,7 @@ html
                                         th Start Date
                                         th(colspan = "2") Target Date
 
-
-                                tbody
-                                    each goal in goalHistory
-                                        tr
-                                            form(action=`/members/${personalInfo.member_id}/goals/${goal.goal_id}`, method="post")
-                                                td 
-                                                    input(type="text", name="description", value=goal.description, required)
-                                                td 
-                                                    select(name = "status", required)
-                                                        option(value="upcoming" selected=goal.status === "upcoming") Upcoming
-                                                        option(value="in progress" selected=goal.status === "in progress") In Progress
-                                                        option(value="achieved" selected=goal.status === "achieved") Achieved
-                                                        option(value="abandoned" selected=goal.status === "abandoned") Abandoned
-                                                td 
-                                                    // we turn date to iso string so javascript can interpret it
-                                                    input(type="date", name="start_date", value = value=goal.start_date.toISOString().slice(0, 10), required) 
-                                                td 
-                                                    input(type="date", name="target_date", value=goal.target_date.toISOString().slice(0, 10), required)
-                                                td
-                                                    button(type="submit") Update Goal
-                    
-                                        
-                                    //only appears if u click the new goal button
-                                    tr#newGoal.hidden
+                                    tr
                                         form(action=`/members/${personalInfo.member_id}/goals`, method="post")
                                             td 
                                                 input(type="text", name="description", required)
@@ -130,199 +159,173 @@ html
                                                     option(value="in progress") In Progress
 
                                             td 
-                                                - const now = new Date().toLocaleDateString("en-CA")
-                                                input(type="date", name="start_date", value = now, min = now, required)
+                                                input(type="date", name="start_date")
                                             td 
                                                 input(type="date", name="target_date", required)
                                             td
                                                 button(type="submit") Submit 
 
-                        button#addGoal Add Goal
 
-                    else
-                        p You currently have no goal set
-                        table#newGoal.hidden
-                            thead
-                                tr
-                                    th Description
-                                    th Status
-                                    th Start Date
-                                    th(colspan = "2") Target Date
-
-                                tr
-                                    form(action=`/members/${personalInfo.member_id}/goals`, method="post")
-                                        td 
-                                            input(type="text", name="description", required)
-                                        td 
-                                            select(name = "status", readonly)
-                                                option(value="upcoming", selected) Upcoming
-                                                option(value="in progress") In Progress
-
-                                        td 
-                                            input(type="date", name="start_date")
-                                        td 
-                                            input(type="date", name="target_date", required)
-                                        td
-                                            button(type="submit") Submit 
+                            button#addGoal Add Goal
+                        button#cancelAdd.hidden Cancel
 
 
-                        button#addGoal Add Goal
-                    button#cancelAdd.hidden Cancel
+                    div.column
+                        h2 Class History:
+                        h3 #{personalInfo.upcoming_sessions} Upcoming class(es), #{personalInfo.past_sessions} Class(es) completed
 
-
-                div.column
-                    h2 Class History:
-                    h3 #{personalInfo.upcoming_sessions} Upcoming class(es), #{personalInfo.past_sessions} Class(es) completed
-
-                    if classHistory               
-                        div.classes
-                            table
-                                thead
-                                    tr
-                                        th Trainer
-                                        th Description
-                                        th Status
-                                        th Starts At
-                                        th Ends At
-                                        th Room
-
-                                tbody
-                                    each c in classHistory  
+                        if classHistory               
+                            div.classes
+                                table
+                                    thead
                                         tr
-                                            td #{c.trainer_name}
-                                            td #{c.description}
-                                            td #{c.status}
-                                            td #{c.begin_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
-                                            td #{c.end_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
-                                            td #{c.room_name || "TBD"}
-                    else
-                        p You haven't registered in any classes yet
+                                            th Trainer
+                                            th Description
+                                            th Status
+                                            th Starts At
+                                            th Ends At
+                                            th Room
 
-                    button#manageSessions(type="button", onclick=`window.location.href='/PTSessions/members/${personalInfo.member_id}'`) Manage PT Sessions
+                                    tbody
+                                        each c in classHistory  
+                                            tr
+                                                td #{c.trainer_name}
+                                                td #{c.description}
+                                                td #{c.status}
+                                                td #{c.begin_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                                td #{c.end_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                                td #{c.room_name || "TBD"}
+                        else
+                            p You haven't registered in any classes yet
+
+                        button#manageSessions(type="button", onclick=`window.location.href='/PTSessions/members/${personalInfo.member_id}'`) Manage PT Sessions
         else
-            section.columns
-                form.column(action=`/members/${personalInfo.member_id}`, method="post")
-                    h2 Personal Info
+            main
+                h1.page-head #{personalInfo.fname} #{personalInfo.lname}
 
-                    .form-row
-                        label(for="fname") First Name:
-                        input(type="text", name="fname", placeholder="First Name", value = personalInfo.fname, readonly)  
+                section.columns
+                    form.column(action=`/members/${personalInfo.member_id}`, method="post")
+                        h2 Personal Info
 
-                    .form-row
-                        label(for="lname") Last Name:
-                        input(type="text", name="lname", placeholder="Last Name",value = personalInfo.lname, readonly)  
+                        .form-row
+                            label(for="fname") First Name:
+                            input(type="text", name="fname", placeholder="First Name", value = personalInfo.fname, readonly)  
 
-                    .form-row
-                        label(for="age") Age:
-                        input(type="text", value = personalInfo.age, readonly)  
+                        .form-row
+                            label(for="lname") Last Name:
+                            input(type="text", name="lname", placeholder="Last Name",value = personalInfo.lname, readonly)  
+
+                        .form-row
+                            label(for="age") Age:
+                            input(type="text", value = personalInfo.age, readonly)  
+                            
+                        .form-row
+                            label(for="email") Email:
+                            input(type="email", name="email", placeholder="user@email.com", value = personalInfo.email, readonly)  
+
+                        .form-row
+                            label(for="phone") Phone number:
+                            input(type="tel", name="phone", placeholder="123-456-7890", pattern="[0-9]{3}-[0-9]{3}-[0-9]{4}", maxlength="12", value=personalInfo.phone, readonly)        
+
+                        .form-row
+                            label(for="EXP") Lifting Experience:
+                            select(name="EXP" readonly)
+                                option(value="" selected) #{personalInfo.lifting_experience}
+
+
+                        .form-row
+                            label(for="Gender") Gender:
+                            select(name="Gender" readonly)
+                                option(value="" selected) #{personalInfo.gender}
+
+
                         
-                    .form-row
-                        label(for="email") Email:
-                        input(type="email", name="email", placeholder="user@email.com", value = personalInfo.email, readonly)  
-
-                    .form-row
-                        label(for="phone") Phone number:
-                        input(type="tel", name="phone", placeholder="123-456-7890", pattern="[0-9]{3}-[0-9]{3}-[0-9]{4}", maxlength="12", value=personalInfo.phone, readonly)        
-
-                    .form-row
-                        label(for="EXP") Lifting Experience:
-                        select(name="EXP" readonly)
-                            option(value="" selected) #{personalInfo.lifting_experience}
-
-
-                    .form-row
-                        label(for="Gender") Gender:
-                        select(name="Gender" readonly)
-                            option(value="" selected) #{personalInfo.gender}
-
-
                     
-                
-                form.column(action=`/members/${personalInfo.member_id}/metrics`, method="post")
-                    h2 Health Metrics
-                    h3 As of #{personalInfo.recorded_at}
-                    .form-row
-                        label(for="height") Height (in inches):
-                        input(type="number", step = "any", min = "0" name="height", value=personalInfo.height, readonly)  
-                    
-                    .form-row
-                        label(for="weight") Weight (in lbs):
-                        input(type="number", step = "any", min = "0", name="weight", value = personalInfo.weight, readonly)   
+                    form.column(action=`/members/${personalInfo.member_id}/metrics`, method="post")
+                        h2 Health Metrics
+                        h3 As of #{personalInfo.recorded_at}
+                        .form-row
+                            label(for="height") Height (in inches):
+                            input(type="number", step = "any", min = "0" name="height", value=personalInfo.height, readonly)  
+                        
+                        .form-row
+                            label(for="weight") Weight (in lbs):
+                            input(type="number", step = "any", min = "0", name="weight", value = personalInfo.weight, readonly)   
 
-                    .form-row
-                        label(for="bmi") BMI:
-                        input(type="text", value = personalInfo.bmi, readonly)
+                        .form-row
+                            label(for="bmi") BMI:
+                            input(type="text", value = personalInfo.bmi, readonly)
 
-                    
-                    
+                        
+                        
 
-            section.columns
-                div.column
-                    h2 Goal History:
-                    h3 #{personalInfo.active_goals} Active Goal(s)
+                section.columns
+                    div.column
+                        h2 Goal History:
+                        h3 #{personalInfo.active_goals} Active Goal(s)
 
-                    
-                    if goalHistory
-                        div.goals
-                            table
-                                thead
-                                    tr
-                                        th Description
-                                        th Status
-                                        th Start Date
-                                        th Target Date
-
-
-                                tbody
-                                    each goal in goalHistory
+                        
+                        if goalHistory
+                            div.goals
+                                table
+                                    thead
                                         tr
-                                            form(action=`/members/${personalInfo.member_id}/goals/${goal.goal_id}`, method="post")
-                                                td 
-                                                    input(type="text", name="description", value=goal.description, readonly)
-                                                td 
-                                                    select(name = "status", readonly)
-                                                        option(value="" selected) #{goal.status}
-
-                                                td 
-                                                    // we turn date to iso string so javascript can interpret it
-                                                    input(type="date", name="start_date", value = value=goal.start_date.toISOString().slice(0, 10), readonly) 
-                                                td 
-                                                    input(type="date", name="target_date", value=goal.target_date.toISOString().slice(0, 10), readonly)
-
-                    
-                                    
-
-                    else
-                        p Member currently has no goals set
+                                            th Description
+                                            th Status
+                                            th Start Date
+                                            th Target Date
 
 
+                                    tbody
+                                        each goal in goalHistory
+                                            tr
+                                                form(action=`/members/${personalInfo.member_id}/goals/${goal.goal_id}`, method="post")
+                                                    td 
+                                                        input(type="text", name="description", value=goal.description, readonly)
+                                                    td 
+                                                        select(name = "status", readonly)
+                                                            option(value="" selected) #{goal.status}
 
-                div.column
-                    h2 Class History:
-                    h3 #{personalInfo.upcoming_sessions} Upcoming class(es), #{personalInfo.past_sessions} Class(es) completed
+                                                    td 
+                                                        // we turn date to iso string so javascript can interpret it
+                                                        input(type="date", name="start_date", value = value=goal.start_date.toISOString().slice(0, 10), readonly) 
+                                                    td 
+                                                        input(type="date", name="target_date", value=goal.target_date.toISOString().slice(0, 10), readonly)
 
-                    if classHistory               
-                        div.classes
-                            table
-                                thead
-                                    tr
-                                        th Trainer
-                                        th Description
-                                        th Status
-                                        th Starts At
-                                        th Ends At
-                                        th Room
+                        
+                                        
 
-                                tbody
-                                    each c in classHistory  
+                        else
+                            p Member currently has no goals set
+
+
+
+                    div.column
+                        h2 Class History:
+                        h3 #{personalInfo.upcoming_sessions} Upcoming class(es), #{personalInfo.past_sessions} Class(es) completed
+
+                        if classHistory               
+                            div.classes
+                                table
+                                    thead
                                         tr
-                                            td #{c.trainer_name}
-                                            td #{c.description}
-                                            td #{c.status}
-                                            td #{c.begin_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
-                                            td #{c.end_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
-                                            td #{c.room_name || "TBD"}
-                    else
-                        p User hasn't registered in any classes yet
+                                            th Trainer
+                                            th Description
+                                            th Status
+                                            th Starts At
+                                            th Ends At
+                                            th Room
 
-                    
+                                    tbody
+                                        each c in classHistory  
+                                            tr
+                                                td #{c.trainer_name}
+                                                td #{c.description}
+                                                td #{c.status}
+                                                td #{c.begin_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                                td #{c.end_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                                td #{c.room_name || "TBD"}
+                        else
+                            p Member hasn't registered in any classes yet
+
+                        

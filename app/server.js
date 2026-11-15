@@ -7,7 +7,7 @@ const pool = require("./pgDB")
 const app = express();
 const PORT = 3000;
 
-//mapping roles to their table names, PK collumn and home page
+//mapping roles to their table names, PK collumn and home page, used for login route
 const ROLES = {
     member:  { table: "Member",     pkCol: "member_id",  home: "/members/" },
     trainer: { table: "Trainer",    pkCol: "trainer_id", home: "/trainers/" },
@@ -20,8 +20,7 @@ app.set("views", path.join(__dirname, "pages"));
 
 //use express-session 
 app.use(session({
-    secret: 'f93^A7z!9uBv#2QpX0kLm@4sWrT8&dEe', // 
-    //cookie: {maxAge:50000}, // Expire in 50 seconds
+    secret: 'f93^A7z!9uBv#2QpX0kLm@4sWrT8&dEe',
     resave: false, // Do not save session every time
     saveUninitialized: true // Create session upon connection
 }));
@@ -37,7 +36,7 @@ app.use("/styles", express.static(path.join(__dirname, "styles")));
 app.use("/images", express.static(path.join(__dirname, "images")));
 
 
-
+//data for member dashboard
 async function getMemberInfo(req, res, client, mID){
 
         //get user personalInfo
@@ -69,13 +68,13 @@ async function getMemberInfo(req, res, client, mID){
                     WHEN 'achieved'  THEN 3
                     WHEN 'abandoned' THEN 4
                     ELSE 5
-                END ASC`, [req.session.userId]
+                END ASC`, [mID]
         );
 
         const goalHistory = goalResult.rows.length === 0 ? null : goalResult.rows;
 
 
-        //get classHistory ordered by trainer, status, begin at
+        //get classHistory ordered by status, trainer, begin at
         const classResult = await client.query(
             `SELECT p.session_id,
                 p.begin_at,
@@ -95,7 +94,7 @@ async function getMemberInfo(req, res, client, mID){
                     WHEN 'completed' THEN 2
                     WHEN 'cancelled' THEN 3
                 END,
-                trainer_name, p.begin_at`, [req.session.userId]
+                trainer_name, p.begin_at`, [mID]
         );
 
         const classHistory = classResult.rows.length === 0 ? null : classResult.rows;
@@ -126,7 +125,7 @@ async function getAdminInfo(req, res, client){
             equipment.name || ' (' || room_name || ')' AS name,
             status
             FROM Equipment NATURAL INNER JOIN Room
-            ORDER BY room_name`
+            ORDER BY status DESC, room_name`
 
         );
 
@@ -182,13 +181,6 @@ function sessionErrorMessage(err) {
         return "Invalid session details";
     }
 
-    //foreign keys:
-    if (err.code === "23503") {
-        if (err.constraint === "ptsession_trainer_id_fkey")    return "The selected trainer does not exist";
-        if (err.constraint === "scheduled_in_room_id_fkey")    return "The selected room does not exist";
-        if (err.constraint === "scheduled_in_session_id_fkey") return "The selected session does not exist";
-        return "Invalid reference";
-    }
 
     return null;   // unexpected error
 }
@@ -328,23 +320,27 @@ app.get("/register", nonUserAuth, async (req, res) => {
 // Handle requests to register (new account)
 // ----------------------------------
 app.post("/register", nonUserAuth, async (req, res) => {
+
+    //extracting data from form
     const { fname, lname, dob, email, phone, EXP, Gender, height, weight } = req.body;
 
     const client = await pool.connect();   
 
     try {
+        //member registration is handled as transaction, if theres an error nothing is changed
         await client.query("BEGIN");
 
         // insert member and get the new member_id back
         const memberResult = await client.query(
             `INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender)
              VALUES ($1,$2, $3, LOWER($4), $5, $6,$7)
-             RETURNING member_id`, // returns new users ID 
+             RETURNING member_id`,
             [fname, lname, dob, email, phone, EXP, Gender]
         );
+
         const memberId = memberResult.rows[0].member_id;
 
-        // insert metric
+        // insert initial metric
         await client.query(
             `INSERT INTO healthMetric (member_id, weight, height)
              VALUES ($1, $2, $3)`,
@@ -358,12 +354,24 @@ app.post("/register", nonUserAuth, async (req, res) => {
         req.session.role   = "member";
         req.session.email   = email;
 
+        //redirect to member dashboard
         res.redirect(`/members/${req.session.userId}`);
 
     } catch (err) {
         await client.query("ROLLBACK");
 
         let message = "Error registering account";
+
+        //if error was due to the unique constraints
+        if (err.code === "23505") {
+            if (err.constraint === "member_email_key") {
+                message = "A member with this email already exists";
+            } else if (err.constraint === "member_phone_key") {
+                message = "A member with this phone number already exists";
+            }
+        }
+
+        
         res.render("register", { error: message, values: req.body });
 
     } finally {
@@ -378,12 +386,12 @@ app.post("/register", nonUserAuth, async (req, res) => {
 // ----------------------------------
 app.get("/members/:mID", userAuth, viewMemberInfo, async(req, res) => {
     console.log("Request for profile of user " + req.params.mID);
+
     const mID = req.params.mID
-
-
     const client = await pool.connect();   
 
     try {
+        //retrieving user info
         const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
 
         res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role});
@@ -391,10 +399,10 @@ app.get("/members/:mID", userAuth, viewMemberInfo, async(req, res) => {
     } catch (err) {
         console.log(err)
         res.status(500).send("Error accessing users account");
+
     } finally {
         client.release();  //returning connection to pool
-    }
-    
+    }   
 });
 
 // ----------------------------------
@@ -484,11 +492,13 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
 // ----------------------------------
 app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
     console.log("Request to add new health metric for user" + req.params.mID)
-    const mID = req.session.userId;
+    const mID = req.params.mID;
     const client = await pool.connect(); 
     const {height, weight} = req.body;
 
     try{
+
+        //adding metric
         const result = await client.query(
             `
             INSERT into healthMetric(member_id, weight, height)
@@ -496,7 +506,8 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
             RETURNING metric_id`, [mID, height, weight]
         )
 
-        if(result.rows[0].metric_id){ //if id is returned insert was sucessful
+        //if id is returned, insert was sucessful
+        if(result.rows[0].metric_id){ 
             console.log("Health metrics updated successfully")
             res.redirect(`/members/${req.session.userId}`);
         }else{
@@ -506,7 +517,7 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
     }catch(err){
         console.log(err);
 
-        //check constraint (if invalid metrics were entered)
+        //outputs proper error message for check constraint (if invalid metrics were entered)
         let message = "";
         if (err.code === "23514") {
 
@@ -520,7 +531,7 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
         }
 
 
-        //anything else is a real server error
+        //anything else is a real error
         res.status(500).send("Error updating health metrics");
 
     } finally {
@@ -538,7 +549,7 @@ app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
     const mID = req.params.mID;
     const client = await pool.connect();   
 
-    const { fname, lname, email, phone, EXP, Gender} = req.body;
+    const {fname, lname, email, phone, EXP, Gender} = req.body;
 
     try{
         const result = await client.query(
@@ -557,7 +568,7 @@ app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
             console.log("User updated successfully")
  
             //update session info
-            req.session.email   = email;
+            req.session.email=email;
             res.redirect(`/members/${req.session.userId}`);
         }
         
@@ -723,7 +734,7 @@ app.get("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) => {
 
         const trainers = result.rows.length === 0 ? null : result.rows;
 
-        if(!trainers){
+        if(!trainers){ //if theres no trainers in databse theres an issue
             throw new Error()
         }
 
@@ -851,7 +862,7 @@ app.post("/PTSessions/:sID/room", userAuth, adminAuth, async(req,res) =>{
 });
 
 // ----------------------------------
-// Handle requests to reschedule pt sessions
+// Handle requests to reschedule/cancel pt sessions
 // ----------------------------------
 app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
     console.log(`Request to rescedhule PT Session ${req.params.sID} for user ${req.session.userId}`);
