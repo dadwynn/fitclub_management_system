@@ -326,6 +326,12 @@ CREATE TRIGGER trig_equip_status
 CREATE INDEX memberIdx
 ON Member (LOWER(fname), LOWER(lname)); 
 
+CREATE INDEX goalIdx
+ON fitnessGoal (member_id); 
+
+-- matches the "latest metric per member" lookup in the dashboard view
+CREATE INDEX metricIdx
+ON healthMetric (member_id, recorded_at DESC); 
 
 
 -- creating a view for user dashboard operation
@@ -372,48 +378,3 @@ LEFT JOIN LATERAL (
     LIMIT 1
 ) hm ON TRUE;
 
-
-
-SELECT * FROM member_dashboard;
-
-SELECT p.session_id,
-       p.begin_at,
-       p.end_at,
-       p.description,
-       p.status,
-       t.fname || ' ' || t.lname AS trainer_name
-FROM PTSession p
-INNER JOIN Trainer t ON t.trainer_id = p.trainer_id
-ORDER BY
-    CASE p.status
-        WHEN 'scheduled' THEN 1
-        WHEN 'completed' THEN 2
-        WHEN 'cancelled' THEN 3
-    END, trainer_name,
-    p.begin_at;
-
-
-
-SELECT * FROM fitnessGoal
-GROUP BY status, goal_id
-ORDER BY 
-	CASE status
-		WHEN 'in progress' THEN 1
-		WHEN 'upcoming'  THEN 2
-		WHEN 'achieved'  THEN 3
-		WHEN 'abandoned' THEN 4
-		ELSE 5
-	END ASC
-
-
-SELECT * FROM Member
-
-SELECT * FROM healthMetric
-
-SELECT * FROM member_dashboard
-
-SELECT * FROM PTSession
-
-SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
-FROM Trainer
-ORDER BY trainer_id

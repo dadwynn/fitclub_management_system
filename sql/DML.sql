@@ -1,4 +1,4 @@
--- ---------- Member (7) ----------
+-- ---------- Member (9) ----------
 INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender) VALUES
 ('Olivia',  'Martin',   '1998-04-12', 'olivia.martin@gmail.com',  '613-555-0101', 'beginner',     'F'),
 ('Liam',    'Tremblay', '1992-09-30', 'liam.tremblay@hotmail.com',  '613-555-0102', 'intermediate', 'M'),
@@ -6,10 +6,12 @@ INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender)
 ('Noah',    'Gagnon',   '1985-06-08', 'noah.gagnon@gmail.com',    '613-555-0104', 'beginner',     'M'),
 ('Ava',     'Bouchard', '1995-11-15', 'ava.bouchard@gmail.com',   '613-555-0105', 'beginner',  'NA'),
 ('Ethan',   'Cote',     '1979-03-03', 'ethan.cote@gmail.com',     '613-555-0106', 'intermediate', 'M'),
-('Sophia',  'Pelletier','2003-07-19', 'sophia.pelletier@gmail.com','613-555-0107', 'advanced',    'F');
+('Sophia',  'Pelletier','2003-07-19', 'sophia.pelletier@gmail.com','613-555-0107', 'advanced',    'F'),
+('Sophia',  'Martin','2005-09-19', 'sophia.martin@gmail.com','613-491-0107', 'beginner',    'F'),
+('Sophia',  'Seguin','1992-09-19', 'sophiaseg@gmail.com','613-009-0197', 'advanced',    'F');
 
 
--- ---------- Trainer (5) ----------
+------------ Trainer (5) ----------
 INSERT INTO Trainer (fname, lname, email, phone, shift_start, shift_end) VALUES
 ('Marcus', 'Reid',    'marcus.reid@fitclub.com',    '613-555-0201', '10:00', '18:00'),
 ('Priya',  'Shah',    'priya.shah@fitclub.com',     '613-555-0202', '06:00', '14:00'),
@@ -38,11 +40,7 @@ INSERT INTO Room (room_name) VALUES
 
 
 -- All dates below are relative to the day the script runs:
---   CURRENT_DATE - 30            -> 30 days ago (a DATE)
---   CURRENT_DATE - 30 + TIME ... -> 30 days ago at that time (a TIMESTAMP)
--- so past records stay in the past and upcoming sessions stay upcoming.
-
--- ---------- healthMetric (16, at least 1 per member) ----------
+-- ---------- healthMetric (18, at least 1 per member) ----------
 INSERT INTO healthMetric (member_id, recorded_at, weight, height) VALUES
 (1, CURRENT_DATE - 98  + TIME '09:15', 142.0, 65),
 (1, CURRENT_DATE - 67  + TIME '09:10', 139.5, 65),
@@ -59,7 +57,9 @@ INSERT INTO healthMetric (member_id, recorded_at, weight, height) VALUES
 (6, CURRENT_DATE - 56  + TIME '06:30', 176.9, 69),
 (6, CURRENT_DATE - 26  + TIME '06:35', 174.3, 69),
 (7, CURRENT_DATE - 40  + TIME '19:00', 119.4, 62),
-(7, CURRENT_DATE - 12  + TIME '19:05', 121.0, 62);
+(7, CURRENT_DATE - 12  + TIME '19:05', 121.0, 62),
+(8, CURRENT_DATE - 55  + TIME '08:05', 121.0, 62),
+(9, CURRENT_DATE - 123  + TIME '21:07', 140.0, 57);
 
 
 -- ---------- fitnessGoal (10) ----------
@@ -88,33 +88,28 @@ INSERT INTO PTSession (member_id, trainer_id, begin_at, end_at, description, sta
 (1, 2, CURRENT_DATE + 4  + TIME '08:00', CURRENT_DATE + 4  + TIME '08:30', 'Progress check-in','scheduled'),
 (4, 3, CURRENT_DATE + 4  + TIME '10:00', CURRENT_DATE + 4  + TIME '11:00', 'Lower body strength','scheduled'),
 (5, 3, CURRENT_DATE + 4  + TIME '11:15', CURRENT_DATE + 4  + TIME '11:45', 'Beginner orientation','scheduled'),
-(6, 4, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled');
-
+(6, 4, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled'),
+(8, 3, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled'),
+(9, 4, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique and mobility','scheduled');
 
 -- ---------- Equipment (30, every room has at least one) ----------
 -- All start as 'functional'; the maintenance trigger updates status below.
 INSERT INTO Equipment (room_id, name) VALUES
-
 (1, 'Squat Rack #1'), (1, 'Squat Rack #2'), (1, 'Olympic Barbell Set'), (1, 'Adjustable Bench #1'), (1, 'Dumbbell Rack 5-100 lb'), (1, 'Cable Machine'),
-
 (2, 'Treadmill #1'), (2, 'Treadmill #2'), (2, 'Stairmaster'), (2, 'Elliptical #1'), (2, 'Rowing Machine #1'), (2, 'Stationary Bike #1'),
-
 (3, 'Spin Bike #1'), (3, 'Spin Bike #2'), (3, 'Sound System'), (3, 'Step Platform Set'),
-
 (4, 'Yoga Mat Set'), (4, 'Pilates Reformer #1'), (4, 'Pilates Reformer #2'), (4, 'Wall Mirror Panel'),
-
 (5, 'Kettlebell Set'), (5, 'Battle Ropes'), (5, 'Plyo Box Set'), (5, 'Sled Push Track'), (5, 'TRX Suspension Station'),
-
 (6, 'Foam Roller Set'), (6, 'Massage Gun #1'), (6, 'Stretching Table'), (6, 'Resistance Band Set'), (6, 'Balance Ball Set');
 
 
 -- ---------- Scheduled_in (5) ----------
 INSERT INTO Scheduled_in (session_id, room_id) VALUES
-(2, 5),   -- circuit training -> Functional Training Area
-(5, 1),   -- squat technique -> Strength Zone
-(6, 1),   -- deadlift -> Strength Zone
-(8, 1),   -- lower body strength -> Strength Zone
-(10, 2);  -- heart-rate training   -> Cardio Theatre
+(2, 5),
+(5, 1),  
+(6, 1),
+(8, 1),
+(10, 2); 
 
 
 -- ---------- MaintenanceRequest (5) ----------
