@@ -2,7 +2,7 @@
 const newBtn = document.getElementById("newReqBtn");
 const cancel = document.getElementById("cancel")
 
-//unhides 
+//when clicking new request button, a form appears to open maintenance request  
 newBtn.addEventListener("click", () => {
     const reqForm = document.getElementById("newReq");
     reqForm.classList.toggle("hidden")
@@ -10,7 +10,7 @@ newBtn.addEventListener("click", () => {
 
 });
 
-//unhides 
+//hides form upon clicking cancel
 cancel.addEventListener("click", () => {
     const reqForm = document.getElementById("newReq");
     reqForm.classList.toggle("hidden")

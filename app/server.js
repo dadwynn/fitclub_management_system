@@ -7,6 +7,7 @@ const pool = require("./pgDB")
 const app = express();
 const PORT = 3000;
 
+
 //mapping roles to their table names, PK collumn and home page, used for login route
 const ROLES = {
     member:  { table: "Member",     pkCol: "member_id",  home: "/members/" },
@@ -27,7 +28,6 @@ app.use(session({
 
 // Built-in middleware to parse JSON bodies
 app.use(express.json());
-
 app.use(express.urlencoded({extended: true}));
 
 // Serve static files
@@ -36,7 +36,7 @@ app.use("/styles", express.static(path.join(__dirname, "styles")));
 app.use("/images", express.static(path.join(__dirname, "images")));
 
 
-//data for member dashboard
+//getter for member dashboard data
 async function getMemberInfo(req, res, client, mID){
 
         //get user personalInfo
@@ -103,6 +103,7 @@ async function getMemberInfo(req, res, client, mID){
 
 }
 
+// getter for admin dashboard info
 async function getAdminInfo(req, res, client){
 
         //get user personalInfo
@@ -163,7 +164,7 @@ async function getAdminInfo(req, res, client){
 
 }
 
-// turns booking errors into human readable messages
+// turns session scheduling errors into readable messages
 function sessionErrorMessage(err) {
     // messages from either trigger (check_PTSession or check_booking)
     if (err.code === "P0001") {
@@ -269,12 +270,10 @@ app.get("/", async (req, res) => {
 // ----------------------------------
 app.post("/login", nonUserAuth, async (req, res) => {
     const { email, password, role } = req.body;
+   
+   //getting role mapping
     const userMapping = ROLES[role];
 
-    if(!userMapping){
-        res.render("login", {success: false, error: "Invalid credentials" });
-    }
-    // converting role to table
     const client = await pool.connect();   
 
     
@@ -291,16 +290,17 @@ app.post("/login", nonUserAuth, async (req, res) => {
             throw new Error("Account doesnt exist");
         }
     
-        // log the new member in
+        // log the user in
         req.session.userId = entityId;
         req.session.role   = role;
         req.session.email   = email;
 
+        //send user to their dashboard
         res.redirect(userMapping.home + req.session.userId);
 
     } catch (err) {
         console.log(err)
-        res.render("login", {success: false, error: "Invalid credentials" });
+        res.render("login", {error: "Invalid credentials" });
     } finally {
         client.release();  //returning connection to pool
     }
@@ -327,7 +327,7 @@ app.post("/register", nonUserAuth, async (req, res) => {
     const client = await pool.connect();   
 
     try {
-        //member registration is handled as transaction, if theres an error nothing is changed
+        //member registration is handled as transaction, if theres an error nothing is changed (rollback)
         await client.query("BEGIN");
 
         // insert member and get the new member_id back
@@ -340,7 +340,7 @@ app.post("/register", nonUserAuth, async (req, res) => {
 
         const memberId = memberResult.rows[0].member_id;
 
-        // insert initial metric
+        // insert initial health metric
         await client.query(
             `INSERT INTO healthMetric (member_id, weight, height)
              VALUES ($1, $2, $3)`,
@@ -372,7 +372,7 @@ app.post("/register", nonUserAuth, async (req, res) => {
         }
 
         
-        res.render("register", { error: message, values: req.body });
+        res.render("register", {error: message});
 
     } finally {
         client.release();  //returning connection to pool
@@ -413,6 +413,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
     const tID = req.session.userId; 
 
     try {
+        //cleaning user input 
         const fname = req.query.fname.trim();
         const lname = req.query.lname?.trim() || null;
 
@@ -439,7 +440,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
 
         const users = userResult.rows.length === 0 ? null : userResult.rows;
 
-        //getting all info  for trainer 
+        //getting info for trainer 
         const nameResult = await client.query(
             `SELECT fname, lname
             FROM Trainer
@@ -448,9 +449,6 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
 
         const name = nameResult.rows.length === 0 ? null : nameResult.rows[0];
 
-        if (!name) {
-            return res.status(404).json({ error: "Trainer not found" });
-        }
 
         //getting all scheduled sessions for trainer 
         result = await client.query(
@@ -474,8 +472,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
         );
 
         const schedule = result.rows.length === 0 ? null : result.rows;
-
-        
+                
         res.render("trainerDashboard", {schedule, users, name, searching: true})
 
 
@@ -1131,6 +1128,12 @@ app.use((req, res) => {
 // Start server
 async function main(){
     app.listen(PORT);
+    
+    //testing db connection
+    pool.query("SELECT 1")
+        .then(() => console.log("Connected to the database"))
+        .catch(err => console.error("Database connection failed:", err.message));
+
     console.log(`Server running on http://localhost:${PORT}`);
 }
 

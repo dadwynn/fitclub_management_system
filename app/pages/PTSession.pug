@@ -117,7 +117,7 @@ html
                                             option(value="scheduled", selected) Scheduled
 
                                     td 
-                                        - const now = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T") //computing datetime now in a format interpretable by js
+                                        - const now = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T") //computing time now in a format interpretable by js
                                         input(type="datetime-local", name="begin_at", value=now, min=now, required)
                                     td
                                         input(type="datetime-local", name="end_at", required)  

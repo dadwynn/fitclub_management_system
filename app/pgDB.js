@@ -1,3 +1,4 @@
+//connection pool for db (connects on first query, reuses connections), will be imported by server.js to run queries
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const { Pool } = require('pg');

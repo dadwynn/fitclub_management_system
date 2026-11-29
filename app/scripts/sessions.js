@@ -3,7 +3,7 @@ const bookSeshBtn = document.getElementById("bookSession");
 const cancel = document.getElementById("cancelAdd");
 
 
-//unhides 
+//when clicking book session button, a form row appears to add new session details   
 bookSeshBtn.addEventListener("click", () => {
     const newSeshRow = document.getElementById("newSession");
     newSeshRow.classList.toggle("hidden")
@@ -12,7 +12,7 @@ bookSeshBtn.addEventListener("click", () => {
 
 });
 
-
+//hides new row upon clicking cancel
 cancel.addEventListener("click", () => {
     const newSeshRow = document.getElementById("newSession");
     newSeshRow.classList.toggle("hidden")

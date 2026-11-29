@@ -2,7 +2,7 @@
 const addGoalBtn = document.getElementById("addGoal");
 const cancel = document.getElementById("cancelAdd");
 
-//unhides 
+//when clicking the add goal button, a new form row appears
 addGoalBtn.addEventListener("click", () => {
     const newGoalRow = document.getElementById("newGoal");
     
@@ -13,7 +13,7 @@ addGoalBtn.addEventListener("click", () => {
 });
 
 
-//hides
+//hides new row upon clicking cancel
 cancel.addEventListener("click", () => {
     const newGoalRow = document.getElementById("newGoal");
     

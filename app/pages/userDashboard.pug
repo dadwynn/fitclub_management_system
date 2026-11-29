@@ -8,7 +8,8 @@ html
 
     body
         include header.pug
-    
+
+        //member view
         if role === "member"
             main
                 h1.page-head Hi #{personalInfo.fname}
@@ -199,6 +200,7 @@ html
                             p You haven't registered in any classes yet
 
                         button#manageSessions(type="button", onclick=`window.location.href='/PTSessions/members/${personalInfo.member_id}'`) Manage PT Sessions
+        //trainer view
         else
             main
                 h1.page-head #{personalInfo.fname} #{personalInfo.lname}

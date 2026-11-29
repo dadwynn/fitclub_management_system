@@ -1,4 +1,4 @@
--- ---------- Member (9) ----------
+-- ---------- 9 members ----------
 INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender) VALUES
 ('Olivia',  'Martin',   '1998-04-12', 'olivia.martin@gmail.com',  '613-555-0101', 'beginner',     'F'),
 ('Liam',    'Tremblay', '1992-09-30', 'liam.tremblay@hotmail.com',  '613-555-0102', 'intermediate', 'M'),
@@ -11,7 +11,7 @@ INSERT INTO Member (fname, lname, dob, email, phone, lifting_experience, gender)
 ('Sophia',  'Seguin','1992-09-19', 'sophiaseg@gmail.com','613-009-0197', 'advanced',    'F');
 
 
------------- Trainer (5) ----------
+------------ 5 Trainers ----------
 INSERT INTO Trainer (fname, lname, email, phone, shift_start, shift_end) VALUES
 ('Marcus', 'Reid',    'marcus.reid@fitclub.com',    '613-555-0201', '10:00', '18:00'),
 ('Priya',  'Shah',    'priya.shah@fitclub.com',     '613-555-0202', '06:00', '14:00'),
@@ -20,7 +20,7 @@ INSERT INTO Trainer (fname, lname, email, phone, shift_start, shift_end) VALUES
 ('Jordan', 'Kim',     'jordan.kim@fitclub.com',     '613-555-0205', '16:00', '23:59');
 
 
--- ---------- adminStaff (5) ----------
+-- ---------- 5 admin ----------
 INSERT INTO adminStaff (fname, lname, email, phone, role) VALUES
 ('Grace',  'Wilson',  'grace.wilson@fitclub.com',  '613-555-0301', 'General Manager'),
 ('Henry',  'Nguyen',  'henry.nguyen@fitclub.com',  '613-555-0302', 'Front Desk'),
@@ -29,7 +29,7 @@ INSERT INTO adminStaff (fname, lname, email, phone, role) VALUES
 ('Leah',   'Dubois',  'leah.dubois@fitclub.com',   '613-555-0305', 'Scheduling Coordinator');
 
 
--- ---------- Room (6) ----------
+-- ---------- 6 rooms ----------
 INSERT INTO Room (room_name) VALUES
 ('Strength Zone'),
 ('Cardio Theatre'),
@@ -39,8 +39,8 @@ INSERT INTO Room (room_name) VALUES
 ('Stretch & Recovery Room');
 
 
--- All dates below are relative to the day the script runs:
--- ---------- healthMetric (18, at least 1 per member) ----------
+-- All dates are relative to the day the script runs:
+-- ---------- 18 healthMetric (at least 1 per member) ----------
 INSERT INTO healthMetric (member_id, recorded_at, weight, height) VALUES
 (1, CURRENT_DATE - 98  + TIME '09:15', 142.0, 65),
 (1, CURRENT_DATE - 67  + TIME '09:10', 139.5, 65),
@@ -62,7 +62,7 @@ INSERT INTO healthMetric (member_id, recorded_at, weight, height) VALUES
 (9, CURRENT_DATE - 123  + TIME '21:07', 140.0, 57);
 
 
--- ---------- fitnessGoal (10) ----------
+-- ---------- 10 fitnessGoals ----------
 INSERT INTO fitnessGoal (member_id, start_date, target_date, status, description) VALUES
 (1, CURRENT_DATE - 98,  CURRENT_DATE + 54,  'in progress', 'Reach 130 lbs'),
 (1, CURRENT_DATE - 98,  CURRENT_DATE - 37,  'achieved',    'Run 5 km without stopping'),
@@ -76,8 +76,7 @@ INSERT INTO fitnessGoal (member_id, start_date, target_date, status, description
 (7, CURRENT_DATE - 159, CURRENT_DATE - 67,  'achieved',    'Deadlift 185 lbs');
 
 
--- ---------- PTSession (10) ----------
--- past sessions are completed or cancelled; scheduled sessions are 3-5 days ahead
+-- ---------- 10 PTSessions ----------
 INSERT INTO PTSession (member_id, trainer_id, begin_at, end_at, description, status) VALUES
 (1, 2, CURRENT_DATE - 33 + TIME '07:00', CURRENT_DATE - 33 + TIME '07:45', 'Intro to free weights','completed'),
 (4, 3, CURRENT_DATE - 26 + TIME '10:00', CURRENT_DATE - 26 + TIME '11:00', 'Fat-loss circuit training','completed'),
@@ -92,8 +91,7 @@ INSERT INTO PTSession (member_id, trainer_id, begin_at, end_at, description, sta
 (8, 3, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled'),
 (9, 4, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique and mobility','scheduled');
 
--- ---------- Equipment (30, every room has at least one) ----------
--- All start as 'functional'; the maintenance trigger updates status below.
+-- ---------- 30 pieces of Equipment (every room has at least one) ----------
 INSERT INTO Equipment (room_id, name) VALUES
 (1, 'Squat Rack #1'), (1, 'Squat Rack #2'), (1, 'Olympic Barbell Set'), (1, 'Adjustable Bench #1'), (1, 'Dumbbell Rack 5-100 lb'), (1, 'Cable Machine'),
 (2, 'Treadmill #1'), (2, 'Treadmill #2'), (2, 'Stairmaster'), (2, 'Elliptical #1'), (2, 'Rowing Machine #1'), (2, 'Stationary Bike #1'),
@@ -112,7 +110,7 @@ INSERT INTO Scheduled_in (session_id, room_id) VALUES
 (10, 2); 
 
 
--- ---------- MaintenanceRequest (5) ----------
+-- ---------- 5 MaintenanceRequests ----------
 INSERT INTO MaintenanceRequest (admin_id, equipment_id, issue, requested_at, resolved_at, repair_status) VALUES
 (2, 8,  'Treadmill belt slipping at high speed', CURRENT_DATE - 18 + TIME '08:30', NULL, 'open'),
 (3, 18, 'Reformer spring cracked', CURRENT_DATE - 16 + TIME '14:10', NULL, 'in progress'),

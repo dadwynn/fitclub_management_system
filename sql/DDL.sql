@@ -159,15 +159,12 @@ begin
         RETURN NEW;
     END IF;
 
-    -- ensuring trainer is within trainers shift
+    -- ensuring session is within trainers shift
     SELECT shift_start, shift_end
     INTO start, v_end
     FROM Trainer
     WHERE trainer_id = NEW.trainer_id;
 
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Trainer doesnt exist';
-    END IF;
 
     IF NEW.begin_at::date != NEW.end_at::date
        OR NEW.begin_at::time < start
@@ -259,14 +256,6 @@ begin
     FROM PTSession
     WHERE session_id = NEW.session_id;
 
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Session does not exist';
-    END IF;
-
-    IF v_status = 'cancelled' THEN
-        RAISE EXCEPTION 'Cannot assign a room to a cancelled session';
-    END IF;
-
     IF EXISTS (
         SELECT 1
         FROM Scheduled_in s
@@ -321,17 +310,11 @@ CREATE TRIGGER trig_equip_status
     EXECUTE PROCEDURE equipment_status_change();
 
 
--- indexes for member lookup operation
--- case-insensitive name search: query with LOWER(fname) / LOWER(lname)
+-- index for member lookup operation (case-insensitive)
 CREATE INDEX memberIdx
 ON Member (LOWER(fname), LOWER(lname)); 
 
-CREATE INDEX goalIdx
-ON fitnessGoal (member_id); 
 
--- matches the "latest metric per member" lookup in the dashboard view
-CREATE INDEX metricIdx
-ON healthMetric (member_id, recorded_at DESC); 
 
 
 -- creating a view for user dashboard operation
