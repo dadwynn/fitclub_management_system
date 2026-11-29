@@ -25,13 +25,14 @@ html
                                 th Description
                                 th Room
 
-                        tbody
+                        tbody                        
                             each s in schedule
-                                td #{s.member_name}
-                                td #{s.begin_at}
-                                td #{s.end_at}
-                                td #{s.description}
-                                td #{s.room_name || "TBD"}
+                                tr
+                                    td #{s.member_name}
+                                    td #{s.begin_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                    td #{s.end_at.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true})}
+                                    td #{s.description}
+                                    td #{s.room_name || "TBD"}
                 else
                     p You have no upcoming sessions
             

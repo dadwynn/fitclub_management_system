@@ -37,10 +37,10 @@ app.use("/images", express.static(path.join(__dirname, "images")));
 
 
 //getter for member dashboard data
-async function getMemberInfo(req, res, client, mID){
+async function getMemberInfo(req, res, pool, mID){
 
         //get user personalInfo
-        const memberResult = await client.query(
+        const memberResult = await pool.query(
             `SELECT * FROM member_dashboard
             WHERE member_id = $1`,
             [mID]
@@ -58,7 +58,7 @@ async function getMemberInfo(req, res, client, mID){
         }
         
         //get user goalHistory, ordered by status
-        const goalResult = await client.query(
+        const goalResult = await pool.query(
             `SELECT * FROM fitnessGoal
             WHERE member_id = $1
             ORDER BY 
@@ -75,7 +75,7 @@ async function getMemberInfo(req, res, client, mID){
 
 
         //get classHistory ordered by status, trainer, begin at
-        const classResult = await client.query(
+        const classResult = await pool.query(
             `SELECT p.session_id,
                 p.begin_at,
                 p.end_at,
@@ -104,10 +104,10 @@ async function getMemberInfo(req, res, client, mID){
 }
 
 // getter for admin dashboard info
-async function getAdminInfo(req, res, client){
+async function getAdminInfo(req, res, pool){
 
         //get user personalInfo
-        const memberResult = await client.query(
+        const memberResult = await pool.query(
             `SELECT fname, admin_id 
             FROM adminStaff
             WHERE admin_id = $1`,
@@ -121,7 +121,7 @@ async function getAdminInfo(req, res, client){
 
         
         //get list of all equipment
-        const equipResult = await client.query(
+        const equipResult = await pool.query(
             `SELECT equipment_id,
             equipment.name || ' (' || room_name || ')' AS name,
             status
@@ -134,7 +134,7 @@ async function getAdminInfo(req, res, client){
 
 
         //get list of all upcoming classes
-        const classResult = await client.query(
+        const classResult = await pool.query(
             `SELECT p.session_id,
                     p.begin_at,
                     p.end_at,
@@ -153,12 +153,9 @@ async function getAdminInfo(req, res, client){
         const classes = classResult.rows.length === 0 ? null : classResult.rows;
 
         //get list of all rooms
-        const roomResult = await client.query(`SELECT * FROM Room` );
-
-
+        const roomResult = await pool.query(`SELECT * FROM Room` );
         const rooms = roomResult.rows.length === 0 ? null : roomResult.rows;
 
-        //get list of all rooms
 
         return { personalInfo, classes, equipment, rooms }
 
@@ -249,7 +246,7 @@ function viewMemberInfo(req,res,next){
 
 
 // ----------------------------------
-// Handle requests for to logout 
+// Handle requests to logout 
 // ----------------------------------
 app.get("/logout", userAuth, (req, res) => {
     req.session.destroy(err => {
@@ -274,12 +271,9 @@ app.post("/login", nonUserAuth, async (req, res) => {
    //getting role mapping
     const userMapping = ROLES[role];
 
-    const client = await pool.connect();   
-
-    
     try {
         // Check that account exits
-        const result = await client.query(
+        const result = await pool.query(
             `SELECT ${userMapping.pkCol} AS id FROM ${userMapping.table}
             WHERE ${userMapping.pkCol} = $1 AND LOWER(email) = LOWER($2)`,
             [password, email]
@@ -293,16 +287,14 @@ app.post("/login", nonUserAuth, async (req, res) => {
         // log the user in
         req.session.userId = entityId;
         req.session.role   = role;
-        req.session.email   = email;
+        req.session.email   = email.toLowerCase();
 
-        //send user to their dashboard
+        //send user to their respective dashboard
         res.redirect(userMapping.home + req.session.userId);
 
     } catch (err) {
         console.log(err)
         res.render("login", {error: "Invalid credentials" });
-    } finally {
-        client.release();  //returning connection to pool
     }
 
 });
@@ -352,7 +344,7 @@ app.post("/register", nonUserAuth, async (req, res) => {
         // log the new member in
         req.session.userId = memberId;
         req.session.role   = "member";
-        req.session.email   = email;
+        req.session.email   = email.toLowerCase();
 
         //redirect to member dashboard
         res.redirect(`/members/${req.session.userId}`);
@@ -370,8 +362,7 @@ app.post("/register", nonUserAuth, async (req, res) => {
                 message = "A member with this phone number already exists";
             }
         }
-
-        
+  
         res.render("register", {error: message});
 
     } finally {
@@ -388,20 +379,17 @@ app.get("/members/:mID", userAuth, viewMemberInfo, async(req, res) => {
     console.log("Request for profile of user " + req.params.mID);
 
     const mID = req.params.mID
-    const client = await pool.connect();   
 
     try {
         //retrieving user info
-        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
+        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID)
 
         res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role});
 
     } catch (err) {
         console.log(err)
-        res.status(500).send("Error accessing users account");
+        return res.status(500).send("Error accessing users account");
 
-    } finally {
-        client.release();  //returning connection to pool
     }   
 });
 
@@ -409,7 +397,6 @@ app.get("/members/:mID", userAuth, viewMemberInfo, async(req, res) => {
 // Handling member lookup
 // ----------------------------------
 app.get("/members", userAuth, trainerAuth, async(req, res) => {
-    const client = await pool.connect();  
     const tID = req.session.userId; 
 
     try {
@@ -420,7 +407,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
         let userResult = undefined;
         //searching for members
         if(lname){
-            userResult = await client.query(
+            userResult = await pool.query(
                 `
                 SELECT fname || ' ' || lname AS member_name, member_id 
                 FROM Member 
@@ -428,7 +415,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
                 `, [fname, lname]
             );
         }else{
-            userResult = await client.query(
+            userResult = await pool.query(
                 `
                 SELECT fname || ' ' || lname AS member_name, member_id 
                 FROM Member 
@@ -440,8 +427,8 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
 
         const users = userResult.rows.length === 0 ? null : userResult.rows;
 
-        //getting info for trainer 
-        const nameResult = await client.query(
+        //getting trainers info
+        const nameResult = await pool.query(
             `SELECT fname, lname
             FROM Trainer
             WHERE trainer_id = $1`, [tID]
@@ -451,7 +438,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
 
 
         //getting all scheduled sessions for trainer 
-        result = await client.query(
+        result = await pool.query(
             `
             SELECT p.begin_at,
                 p.end_at,
@@ -479,9 +466,7 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
     } catch (err) {
         console.log(err)
         res.status(500).send("Error retrieving users");
-    } finally {
-        client.release();  //returning connection to pool
-    }    
+    }  
 
 });
 // ----------------------------------
@@ -490,13 +475,12 @@ app.get("/members", userAuth, trainerAuth, async(req, res) => {
 app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
     console.log("Request to add new health metric for user" + req.params.mID)
     const mID = req.params.mID;
-    const client = await pool.connect(); 
     const {height, weight} = req.body;
 
     try{
 
         //adding metric
-        const result = await client.query(
+        const result = await pool.query(
             `
             INSERT into healthMetric(member_id, weight, height)
             VALUES ($1, $3, $2)
@@ -517,13 +501,12 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
         //outputs proper error message for check constraint (if invalid metrics were entered)
         let message = "";
         if (err.code === "23514") {
-
             if (err.constraint === "valid_metrics"){
                 message = "Invalid health metric"
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID)
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateMetricError: message});
         }
 
@@ -531,8 +514,6 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
         //anything else is a real error
         res.status(500).send("Error updating health metrics");
 
-    } finally {
-        client.release();
     }
 
 });
@@ -544,12 +525,12 @@ app.post("/members/:mID/metrics", userAuth, memberAuth, async(req, res) => {
 app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
     console.log("Request to update user" + req.params.mID);
     const mID = req.params.mID;
-    const client = await pool.connect();   
 
+    //retrieving requested updates 
     const {fname, lname, email, phone, EXP, Gender} = req.body;
 
     try{
-        const result = await client.query(
+        const result = await pool.query(
             `
             UPDATE Member
             SET fname = $1,
@@ -570,9 +551,6 @@ app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
         }
         
     } catch (err) {
-        console.log(err, err.code);
-
-
         //unique violation (email or phone alr in use)
         let message = "";
         if (err.code === "23505") {
@@ -584,7 +562,7 @@ app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID)
 
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateInfoError: message});
         }
@@ -593,9 +571,7 @@ app.post("/members/:mID", userAuth, memberAuth, async(req, res) => {
         //anything else is a real server error
         res.status(500).send("Error updating user info");
 
-    } finally {
-        client.release();
-    }   
+    }
 });
 
 
@@ -607,12 +583,11 @@ app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
 
     const gID = req.params.gID
     const mID = req.params.mID
-    const client = await pool.connect(); 
 
     const {description, status, start_date, target_date} = req.body;
 
     try{
-        const result = await client.query(
+        const result = await pool.query(
             `
             UPDATE fitnessGoal
             SET description = $1,
@@ -622,7 +597,7 @@ app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
             WHERE goal_id = $5`, [description, status, start_date, target_date, gID]
         );
 
-        if(result.rowCount){ //checking if goal was updated
+        if(result.rowCount){ //checking if update was successful
             console.log("FitnesGoal updated successfully")
             res.redirect(`/members/${req.session.userId}`); 
         }else{
@@ -641,7 +616,7 @@ app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID)
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateGoalError: message});
         }
 
@@ -649,8 +624,6 @@ app.post("/members/:mID/goals/:gID", userAuth, memberAuth, async(req, res) => {
         //anything else is a real server error
         res.status(500).send("Error updating user info");
 
-    } finally {
-        client.release();
     }
 
 });
@@ -662,12 +635,11 @@ app.post("/members/:mID/goals", userAuth, memberAuth, async(req, res) => {
     console.log(`Request to add new fitness goal for user ${req.params.mID}`)
 
     const mID = req.params.mID
-    const client = await pool.connect(); 
 
     const {description, status, start_date, target_date} = req.body;
 
     try{
-        const result = await client.query(
+        const result = await pool.query(
             `
             INSERT into fitnessGoal(member_id, description, status, start_date, target_date)
             VALUES ($1, $2, $3, $4, $5)
@@ -693,7 +665,7 @@ app.post("/members/:mID/goals", userAuth, memberAuth, async(req, res) => {
             }
 
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID)
             return res.render("userDashboard", {personalInfo, goalHistory, classHistory, role: req.session.role, updateGoalError: message});
         }
 
@@ -701,8 +673,6 @@ app.post("/members/:mID/goals", userAuth, memberAuth, async(req, res) => {
         //anything else is a real server error
         res.status(500).send("Error adding goal info");
 
-    } finally {
-        client.release();
     }
 
 });
@@ -714,14 +684,13 @@ app.get("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) => {
     console.log(`Request for user ${req.params.mID}'s PT Sessions `);
     const mID = req.params.mID
 
-    const client = await pool.connect();   
 
     try {
         //getting basic info
-        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID)
+        const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID)
 
         //getting list of trainers
-        const result = await client.query(
+        const result = await pool.query(
             `
             SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
             FROM Trainer
@@ -740,9 +709,7 @@ app.get("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) => {
     } catch (err) {
         console.log(err)
         res.status(500).send("Error accessing users sessions");
-    } finally {
-        client.release();  //returning connection to pool
-    }    
+    }  
 
 });
 
@@ -754,13 +721,11 @@ app.post("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) =>{
     console.log("Booking PT Session for user " + req.params.mID)
     const mID = req.params.mID;
 
-    const client = await pool.connect(); 
     const {trainer, description, status, begin_at, end_at} = req.body;
 
-    console.log(trainer)
 
     try{
-        const result = await client.query(
+        const result = await pool.query(
             `
             INSERT into PTSession(member_id, trainer_id, begin_at, end_at, description, status)
             VALUES ($1, $2, $5, $6, $3, $4)
@@ -781,10 +746,10 @@ app.post("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) =>{
 
         if(message){    
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID);
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID);
 
             //getting list of trainers
-            const result = await client.query(
+            const result = await pool.query(
                 `
                 SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
                 FROM Trainer
@@ -804,9 +769,7 @@ app.post("/PTSessions/members/:mID", userAuth, memberAuth, async(req,res) =>{
         //if message null, its a real server error
         res.status(500).send("Error booking session");
 
-    } finally {
-        client.release();
-    }    
+    } 
 });
 
 
@@ -818,11 +781,10 @@ app.post("/PTSessions/:sID/room", userAuth, adminAuth, async(req,res) =>{
     const sID = req.params.sID
     const room = req.body.room;
 
-    const client = await pool.connect(); 
 
 
     try{
-        const result = await client.query(
+        const result = await pool.query(
             //inserts if theres no row, update if it exists 
             `INSERT INTO scheduled_in (session_id, room_id)
             VALUES ($2, $1)
@@ -844,7 +806,7 @@ app.post("/PTSessions/:sID/room", userAuth, adminAuth, async(req,res) =>{
 
         if(message){    
             //refresh page with error message added
-            const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client);
+            const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, pool);
 
             return res.render("adminDashboard", {personalInfo, equipment, classes, rooms, bookingError: message});
         }
@@ -852,8 +814,6 @@ app.post("/PTSessions/:sID/room", userAuth, adminAuth, async(req,res) =>{
         //if message null, its a real server error
         res.status(500).send("Error updating room booking session");
 
-    } finally {
-        client.release();
     }
 
 });
@@ -865,12 +825,11 @@ app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
     console.log(`Request to rescedhule PT Session ${req.params.sID} for user ${req.session.userId}`);
     const sID = req.params.sID;
     const mID = req.session.userId;
-    const client = await pool.connect(); 
 
     const {status, begin_at, end_at} = req.body;
 
     try{
-        const result = await client.query(
+        const result = await pool.query(
             `
             UPDATE PTSession
             SET status = $1,
@@ -893,10 +852,10 @@ app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
 
         if(message){    
             //refresh page with error message added
-            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, client, mID);
+            const {personalInfo, goalHistory, classHistory } = await getMemberInfo(req, res, pool, mID);
 
             //getting list of trainers
-            const result = await client.query(
+            const result = await pool.query(
                 `
                 SELECT trainer_id, fname || ' ' || lname AS trainer_name, shift_start, shift_end
                 FROM Trainer
@@ -916,8 +875,6 @@ app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
         //if message null, its a real server error
         res.status(500).send("Error booking session");
 
-    } finally {
-        client.release();
     }
 
 });
@@ -930,10 +887,11 @@ app.get("/trainers/:tID", userAuth, trainerAuth, async(req, res) => {
     console.log("Request for profile of trainer " + req.params.tID);
     const tID = req.params.tID;
 
-    const client = await pool.connect();   
 
     try {
-        const nameResult = await client.query(
+
+        //getting trainer name
+        const nameResult = await pool.query(
             `SELECT fname, lname
             FROM Trainer
             WHERE trainer_id = $1`, [tID]
@@ -946,7 +904,7 @@ app.get("/trainers/:tID", userAuth, trainerAuth, async(req, res) => {
         }
 
         //getting all scheduled sessions for trainer 
-        result = await client.query(
+        result = await pool.query(
             `
             SELECT p.begin_at,
                 p.end_at,
@@ -974,8 +932,6 @@ app.get("/trainers/:tID", userAuth, trainerAuth, async(req, res) => {
     } catch (err) {
         console.log(err)
         res.status(500).send("Error accessing trainers account");
-    } finally {
-        client.release();  //returning connection to pool
     }
     
 });
@@ -987,18 +943,14 @@ app.get("/trainers/:tID", userAuth, trainerAuth, async(req, res) => {
 app.get("/admin/:aID", userAuth, adminAuth, async(req, res) => {
     console.log("Request for profile of admin " + req.params.aID);
 
-    const client = await pool.connect();   
-
     try {
-        const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client)
+        const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, pool)
 
         res.render("adminDashboard", {personalInfo, equipment, classes, rooms});
 
     } catch (err) {
         console.log(err)
         res.status(500).send("Error accessing users account");
-    } finally {
-        client.release();  //returning connection to pool
     }
     
 });
@@ -1010,13 +962,11 @@ app.get("/admin/:aID", userAuth, adminAuth, async(req, res) => {
 app.get("/maintenance", userAuth, adminAuth, async(req, res) => {
     console.log("Request for maintenance request page");
 
-    const client = await pool.connect();   
-
     try {
-        const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client)
+        const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, pool)
 
         //get list of all requests
-        const reqResult = await client.query(
+        const reqResult = await pool.query(
             `SELECT request_id,
                     Equipment.name || ' (' || room_name || ')' AS name,
                     issue,
@@ -1026,7 +976,13 @@ app.get("/maintenance", userAuth, adminAuth, async(req, res) => {
                     resolved_at AS res_at
             FROM maintenanceRequest NATURAL INNER JOIN Equipment
             NATURAL INNER JOIN adminStaff
-            NATURAL INNER JOIN Room`
+            NATURAL INNER JOIN Room
+            ORDER BY 
+                CASE repair_status
+                    WHEN 'open' THEN 1
+                    WHEN 'resolved'  THEN 3
+                    ELSE 2
+                END ASC`
         );
 
 
@@ -1037,8 +993,6 @@ app.get("/maintenance", userAuth, adminAuth, async(req, res) => {
     } catch (err) {
         console.log(err)
         res.status(500).send("Error accessing maintenance reqs");
-    } finally {
-        client.release();  //returning connection to pool
     }
     
 });
@@ -1049,12 +1003,11 @@ app.get("/maintenance", userAuth, adminAuth, async(req, res) => {
 app.post("/maintenance/:aID", userAuth, adminAuth, async(req, res) => {
     console.log("Opening new maintenance request");
 
-    const client = await pool.connect(); 
     const aID = req.params.aID;
     const {equipment, issue} = req.body  
 
     try {
-        const result = await client.query(
+        const result = await pool.query(
             `
             INSERT into maintenanceRequest(admin_id, equipment_id, issue)
             VALUES ($1, $2, $3)
@@ -1087,10 +1040,10 @@ app.post("/maintenance/:aID", userAuth, adminAuth, async(req, res) => {
 
         if(message){    
             //refresh page with error message added
-            const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, client)
+            const {personalInfo, classes, equipment, rooms} = await getAdminInfo(req, res, pool)
 
             //get list of all requests
-            const reqResult = await client.query(
+            const reqResult = await pool.query(
                 `SELECT request_id,
                         Equipment.name || ' (' || room_name || ')' AS name,
                         issue,
@@ -1111,8 +1064,6 @@ app.post("/maintenance/:aID", userAuth, adminAuth, async(req, res) => {
         //if message null, its a real server error
         res.status(500).send("Error opening request");
 
-    } finally {
-        client.release();  //returning connection to pool
     }
     
 });

@@ -321,3 +321,26 @@ input, select {
     font-style: italic;
 }
 
+/*Laptops and smaller screens:single column */
+@media (max-width: 1440px) {
+    body {
+        font-size: 15px; 
+    }
+
+    .columns {
+        flex-direction: column;
+    }
+    .column {
+        width: auto;
+        max-height: none;
+    }
+
+    .requests td input,
+    .requests td select,
+    .classes td input,
+    .classes td select{
+        font-size: 10px;
+    }
+
+    
+}
