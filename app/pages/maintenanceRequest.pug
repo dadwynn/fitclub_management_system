@@ -55,10 +55,12 @@ html
                                             input(type="datetime-local", name="resolved_at", value = r.res_at.toLocaleString("sv-SE").slice(0, 16).replace(" ", "T"), readonly)  
                                         else
                                             input(type="datetime-local", name="resolved_at", value ="", readonly)
+                                     
+
 
                 button#newReqBtn Open a New Request
+                button#closeReqBtn Resolve a request
                 button.back(type="button", onclick=`window.location.href='/admin/${personalInfo.admin_id}'`) Back to dashboard  
-
 
 
 
@@ -83,7 +85,27 @@ html
 
                 button(type="submit") Save
                 button#cancel  Cancel
-                        
+
+        //only appears if u click to resolve     
+        section#close.card.hidden
+            h2 Resolve maintenance request
+            form(action="/maintenance", method="post")
+        
+                .form-row 
+                    label(for="request") Request to Resolve:
+                    select(name="request" required)
+                        option(value="") -- Which request would you like to close --
+                        each r in requests
+                            option(value=r.request_id) Req #{r.request_id} for #{r.name}
+
+
+                .form-row
+                    label(for="notes") Closing notes:
+                    input(type="text", name="notes", placeholder="Notes on the resolution")  
+
+
+                button(type="submit") Resolve
+                button#cancelClose  Cancel
             
 
 

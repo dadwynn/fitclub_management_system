@@ -1016,7 +1016,7 @@ app.post("/maintenance/:aID", userAuth, adminAuth, async(req, res) => {
 
         if(result.rows[0].request_id){ //if id is returned insert was sucessful
             console.log("Request Opened successfully");
-            res.redirect(`/Maintenance`);
+            res.redirect(`/maintenance`);
         }else{
             throw new Error();
         }
@@ -1063,6 +1063,40 @@ app.post("/maintenance/:aID", userAuth, adminAuth, async(req, res) => {
             
         //if message null, its a real server error
         res.status(500).send("Error opening request");
+
+    }
+    
+});
+
+
+// ----------------------------------
+// Handle to resolve maintenance request
+// ----------------------------------
+app.post("/maintenance", userAuth, adminAuth, async(req, res) => {
+    console.log("Resolving maintenance request");
+
+    const {request} = req.body  
+
+    try {
+        const result = await pool.query(
+            `
+            UPDATE MaintenanceRequest
+            SET repair_status = 'resolved',
+                resolved_at = CURRENT_TIMESTAMP
+            WHERE request_id = $1`, [request]
+        );
+
+        if(result.rowCount){ //checking if sucessfully close
+            console.log("requests sucessfully closed")
+            res.redirect(`/maintenance`);
+        }else{
+            throw new Error()
+        }
+
+
+    } catch (err) {
+        console.log(err);
+        res.status(500).send("Error closing request");
 
     }
     
