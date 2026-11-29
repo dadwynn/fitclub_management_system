@@ -82,14 +82,14 @@ INSERT INTO PTSession (member_id, trainer_id, begin_at, end_at, description, sta
 (4, 3, CURRENT_DATE - 26 + TIME '10:00', CURRENT_DATE - 26 + TIME '11:00', 'Fat-loss circuit training','completed'),
 (2, 4, CURRENT_DATE - 19 + TIME '18:00', CURRENT_DATE - 19 + TIME '18:45', 'Upper body','completed'),
 (6, 1, CURRENT_DATE - 17 + TIME '11:00', CURRENT_DATE - 17 + TIME '11:30', 'Cardio conditioning','cancelled'),
-(3, 5, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique and mobility','scheduled'),
+(3, 5, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique','scheduled'),
 (7, 5, CURRENT_DATE + 3  + TIME '20:05', CURRENT_DATE + 3  + TIME '20:50', 'Deadlift progression','scheduled'),
 (1, 2, CURRENT_DATE + 4  + TIME '08:00', CURRENT_DATE + 4  + TIME '08:30', 'Progress check-in','scheduled'),
 (4, 3, CURRENT_DATE + 4  + TIME '10:00', CURRENT_DATE + 4  + TIME '11:00', 'Lower body strength','scheduled'),
 (5, 3, CURRENT_DATE + 4  + TIME '11:15', CURRENT_DATE + 4  + TIME '11:45', 'Beginner orientation','scheduled'),
 (6, 4, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled'),
 (8, 3, CURRENT_DATE + 5  + TIME '14:00', CURRENT_DATE + 5  + TIME '14:45', 'Heart-rate zone training','scheduled'),
-(9, 4, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique and mobility','scheduled');
+(9, 4, CURRENT_DATE + 3  + TIME '19:00', CURRENT_DATE + 3  + TIME '20:00', 'Squat technique','scheduled');
 
 -- ---------- 30 pieces of Equipment (every room has at least one) ----------
 INSERT INTO Equipment (room_id, name) VALUES

@@ -293,7 +293,8 @@ begin
         WHEN EXISTS (
             SELECT 1 FROM MaintenanceRequest m
             WHERE m.equipment_id = NEW.equipment_id
-              AND m.repair_status <> 'resolved'
+              AND m.repair_status != 'resolved'
+              AND m.resolved_at IS NULL
         ) THEN 'out of order'
         ELSE 'functional'
     END
@@ -304,7 +305,7 @@ end;
 $$;
 
 CREATE TRIGGER trig_equip_status
-    AFTER INSERT OR UPDATE OF repair_status 
+    AFTER INSERT OR UPDATE OF repair_status, resolved_at 
     ON MaintenanceRequest 
     FOR EACH ROW
     EXECUTE PROCEDURE equipment_status_change();
