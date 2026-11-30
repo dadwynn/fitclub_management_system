@@ -12,7 +12,7 @@ html
         //- Member view
         if role === "member"
             main
-                h1.page-head Hi #{personalInfo.fname}
+                h1.page-head Hi #{personalInfo.fname} 
 
                 if updateInfoError  
                     p.error.page-head #{updateInfoError}
@@ -131,8 +131,8 @@ html
                                                         option(value="in progress") In Progress
 
                                                 td 
-                                                    - const now = new Date().toLocaleDateString("en-CA")
-                                                    input(type="date", name="start_date", value = now, min = now, required)
+                                                    input(type="date", name="start_date", required)
+
                                                 td 
                                                     input(type="date", name="target_date", required)
                                                 td
@@ -160,7 +160,7 @@ html
                                                     option(value="in progress") In Progress
 
                                             td 
-                                                input(type="date", name="start_date")
+                                                input(type="date", name="start_date", required)
                                             td 
                                                 input(type="date", name="target_date", required)
                                             td

@@ -127,7 +127,6 @@ async function getAdminInfo(req, res, pool){
             status
             FROM Equipment NATURAL INNER JOIN Room
             ORDER BY status DESC, room_name`
-
         );
 
         const equipment = equipResult.rows.length === 0 ? null : equipResult.rows;
@@ -886,6 +885,11 @@ app.post("/PTSessions/:sID", userAuth, memberAuth, async(req,res) =>{
 app.get("/trainers/:tID", userAuth, trainerAuth, async(req, res) => {
     console.log("Request for profile of trainer " + req.params.tID);
     const tID = req.params.tID;
+
+    if(req.session.userId!== Number(tID)){
+            res.status(401).send("Unauthorized");
+            return;
+    }
 
 
     try {

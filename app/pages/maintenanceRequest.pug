@@ -95,7 +95,7 @@ html
                     label(for="request") Request to Resolve:
                     select(name="request" required)
                         option(value="") -- Which request would you like to close --
-                        each r in requests
+                        each r in requests.filter(req => req.repair_status !== "resolved")
                             option(value=r.request_id) Req #{r.request_id} for #{r.name}
 
 
