@@ -4,7 +4,8 @@ Health and Fitness Club Management System that operates as a centralized, databa
 
 
 **Video demo:** [link to video](vid link...)
-Video Time constraints do not permit fully explaining each operation. For more in depth understanding please consult the `server.js` file.
+
+_Time constraints prevent the video from covering each operation in detail. For a deeper understanding of the implementation, please consult the `server.js` file.._
 
 ## Operations implemented
 
