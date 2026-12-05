@@ -3,9 +3,9 @@
 Health and Fitness Club Management System that operates as a centralized, database‑driven platform for managing the daily activities and operations of a modern fitness center. Built with Node.js, Express, Pug and PostgreSQL. 
 
 
-**Video demo:** [link to video](vid link...)
+**Video demo:** [link to video](https://youtu.be/PK_9KfPQR9w)
 
-_Time constraints prevent the video from covering each operation in detail. For a deeper understanding of the implementation, please consult the `server.js` file.._
+_Time constraints prevent the video from covering each operation in detail. For a deeper understanding of the implementation, please consult the `server.js` file._
 
 ## Operations implemented
 
@@ -38,12 +38,13 @@ fitclub_management_system/
 │   ├── pgDB.js          # PostgreSQL connection pool
 │   └── server.js        # Where main application logic lies: Express server and routes 
 ├── docs/
-│   └── ERD.pdf         # ER diagram + Mapping + Normalization
+│   └── ERD.pdf          # ER diagram + Mapping + Normalization
 ├── sql/
 │   ├── DDL.sql          # tables, constraints, triggers, view and indexes
 │   └── DML.sql          # sample data
 ├── README.md            # How to run project, video link
-└── package.json
+├── package.json         # lists the project's dependencies    
+└── package-lock.json
 ```
 
 ## How to run

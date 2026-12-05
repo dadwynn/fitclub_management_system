@@ -110,9 +110,10 @@ INSERT INTO Scheduled_in (session_id, room_id) VALUES
 (10, 2); 
 
 
--- ---------- 5 MaintenanceRequests ----------
+-- ---------- 6 MaintenanceRequests ----------
 INSERT INTO MaintenanceRequest (admin_id, equipment_id, issue, requested_at, resolved_at, repair_status) VALUES
 (2, 8,  'Treadmill belt slipping at high speed', CURRENT_DATE - 18 + TIME '08:30', NULL, 'open'),
+(4, 8,  'Treadmill cant elevate', CURRENT_DATE - 17 + TIME '05:30', NULL, 'open'),
 (3, 18, 'Reformer spring cracked', CURRENT_DATE - 16 + TIME '14:10', NULL, 'in progress'),
 (4, 15, 'Left speaker crackling', CURRENT_DATE - 37 + TIME '10:00', CURRENT_DATE - 35 + TIME '15:30', 'resolved'),
 (3, 1,  'Safety pin sticks when adjusting height', CURRENT_DATE - 23 + TIME '09:45', CURRENT_DATE - 22 + TIME '11:00', 'resolved'),
